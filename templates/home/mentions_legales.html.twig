@@ -1,0 +1,81 @@
+{% extends 'base.html.twig' %}
+
+{% block title %}Mentions légales — Les Jardins de Cocagne{% endblock %}
+
+{% block body %}
+<section class="page-mentions">
+    <div class="conteneur-mentions">
+        <a href="{{ path('app_home') }}" class="lien-retour-accueil">← Retour à l'accueil</a>
+
+        <h1>Mentions légales</h1>
+        <p class="mentions-intro">
+            Les présentes mentions légales s'appliquent à la plateforme de gestion des paniers et
+            livraisons des <strong>Jardins de Cocagne de Thaon-les-Vosges</strong>, membre du Réseau Cocagne.
+            L'accès et l'utilisation du site impliquent l'acceptation pleine et entière des dispositions ci-dessous.
+        </p>
+
+        <article class="bloc-mention">
+            <h2>1. Éditeur du site</h2>
+            <p>
+                <strong>Association Les Jardins de Cocagne</strong> (Association loi 1901 — Atelier et Chantier d'Insertion)<br>
+                Siège social : Prairie Claudel, 88150 Thaon-les-Vosges, France<br>
+                Téléphone : <a href="tel:+33329316498">03 29 31 64 98</a><br>
+                E-mail : <a href="mailto:contact@jdc-thaon.fr">contact@jdc-thaon.fr</a><br>
+                Site officiel : <a href="https://jardins-cocagne-thaon.fr/" target="_blank" rel="noopener noreferrer">https://jardins-cocagne-thaon.fr/</a>
+            </p>
+        </article>
+
+        <article class="bloc-mention">
+            <h2>2. Directeur de publication</h2>
+            <p>
+                Au sens de l'article 93-2 de la loi n° 82-652 du 29 juillet 1982, la direction de la publication
+                est assurée par la direction de l'association <strong>Les Jardins de Cocagne de Thaon-les-Vosges</strong>
+                (contact : <a href="mailto:contact@jdc-thaon.fr">contact@jdc-thaon.fr</a>).
+            </p>
+        </article>
+
+        <article class="bloc-mention">
+            <h2>3. Conception et hébergement</h2>
+            <p>
+                Application web conçue dans le cadre de la modernisation open source de l'outil de gestion
+                commerciale du Réseau Cocagne (SAÉ BUT Informatique — IUT de Saint-Dié-des-Vosges, Université de Lorraine).<br>
+                En production, les données sont hébergées sur des serveurs sécurisés situés en Europe
+                (ex. Infomaniak / hébergeur dédié administré par le prestataire retenu par le Réseau Cocagne).
+            </p>
+        </article>
+
+        <article class="bloc-mention">
+            <h2>4. Protection des données personnelles (RGPD &amp; CNIL)</h2>
+            <p>
+                Conformément au Règlement Général sur la Protection des Données (RGPD) et à la loi
+                « Informatique et Libertés » du 6 janvier 1978 modifiée, les informations recueillies lors de
+                l'adhésion et de l'abonnement aux paniers sont strictement nécessaires à la gestion associative,
+                à la préparation des commandes, à l'organisation des livraisons et au suivi des règlements
+                (y compris les mandats de prélèvement SEPA).
+            </p>
+            <p>
+                Les données restent la propriété exclusive de la structure gestionnaire et ne sont jamais
+                vendues à des tiers. Vous disposez d'un droit d'accès, de rectification, de portabilité et de
+                suppression de vos données personnelles en écrivant à
+                <a href="mailto:contact@jdc-thaon.fr">contact@jdc-thaon.fr</a> ou via notre
+                <a href="{{ path('app_contact') }}">page de contact</a>. En cas de difficulté, vous pouvez
+                également saisir la <a href="https://www.cnil.fr/" target="_blank" rel="noopener noreferrer">CNIL</a>.
+            </p>
+        </article>
+
+        <article class="bloc-mention">
+            <h2>5. Propriété intellectuelle &amp; liens hypertextes</h2>
+            <p>
+                L'ensemble des contenus (textes, logos, visuels, documents téléchargeables) relève de la
+                législation française et internationale sur le droit d'auteur. Toute reproduction sans
+                autorisation préalable de la direction de publication est interdite.
+            </p>
+            <p>
+                Les liens hypertextes pointant vers des sites externes (notamment
+                <a href="https://www.reseaucocagne.org/" target="_blank" rel="noopener noreferrer">reseaucocagne.org</a>)
+                n'engagent pas la responsabilité de l'association quant au contenu de ces ressources tierces.
+            </p>
+        </article>
+    </div>
+</section>
+{% endblock %}

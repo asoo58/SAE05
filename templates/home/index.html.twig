@@ -59,5 +59,119 @@
         </div>
 
 
-    </section>
+    </section>{# ===================================================================== #}
+{# SECTION : COMMENT FONCTIONNENT LES PANIERS ?                          #}
+{# ===================================================================== #}
+<section id="fonctionnement-paniers" class="section-paniers">
+    <div class="conteneur-accueil">
+        <div class="section-entete">
+            <span class="surtitre-cocagne">Circuit court · Agriculture biologique · Insertion</span>
+            <h2>Comment fonctionnent nos paniers ?</h2>
+            <p class="section-intro">
+                Cultivés localement à Thaon-les-Vosges par nos salariés en parcours d'insertion,
+                nos paniers rassemblent chaque semaine 6 à 10 variétés de légumes bio de saison.
+            </p>
+        </div>
+
+        {# Frise chronologique horizontale (4 étapes) #}
+        <ol class="frise-paniers">
+            <li class="frise-etape">
+                <div class="frise-noeud"><span>1</span></div>
+                <h3>1. J'adhère à l'association</h3>
+                <p>
+                    Cotisation annuelle obligatoire de 5&nbsp;€ pour accéder aux abonnements
+                    et soutenir le projet d'insertion.
+                </p>
+            </li>
+
+            <li class="frise-etape">
+                <div class="frise-noeud"><span>2</span></div>
+                <h3>2. Je choisis ma formule</h3>
+                <p>
+                    Abonnement hebdomadaire ou bimensuel, démarrable à tout moment
+                    de l'année au prorata des semaines restantes.
+                </p>
+            </li>
+
+            <li class="frise-etape">
+                <div class="frise-noeud"><span>3</span></div>
+                <h3>3. Je retire en point de dépôt</h3>
+                <p>
+                    Aux Jardins ou en point relais. Pensez à apporter votre sac :
+                    la cagette reste sur place pour être réutilisée.
+                </p>
+            </li>
+
+            <li class="frise-etape">
+                <div class="frise-noeud"><span>4</span></div>
+                <h3>4. Je gère mes absences</h3>
+                <p>
+                    Reportez ou doublez votre panier facilement depuis votre espace adhérent
+                    en cas de départ en vacances.
+                </p>
+            </li>
+        </ol>
+
+        {# 3 cartes formules avec photos (sans trait vert au-dessus) #}
+        <div class="grille-formules">
+            <article class="carte-formule">
+                <div class="formule-photo">
+                    <img src="{{ asset('images/panier-legumes.jpg') }}" alt="Cagette de légumes biologiques de saison">
+                </div>
+                <div class="formule-corps">
+                    <span class="badge-formule badge-vert">Légumes bio</span>
+                    <h3>Panier Simple &amp; Familial</h3>
+                    <ul class="liste-coche">
+                        <li><strong>Panier Simple</strong> : idéal pour 1 à 2 personnes</li>
+                        <li><strong>Panier Familial</strong> : adapté pour 3 à 4 personnes</li>
+                    </ul>
+                </div>
+            </article>
+
+            <article class="carte-formule">
+                <div class="formule-photo">
+                    <img src="{{ asset('images/panier-fruits-oeufs.jpg') }}" alt="Panier de fruits bio et boîte d'œufs frais">
+                </div>
+                <div class="formule-corps">
+                    <span class="badge-formule badge-ambre">Compléments</span>
+                    <h3>Fruits bio &amp; Œufs frais</h3>
+                    <ul class="liste-coche">
+                        <li><strong>Paniers Fruités (1, 2 ou 3)</strong> : fruits bio de saison</li>
+                        <li><strong>Boîtes de 6 œufs bio</strong> : hebdo ou bimensuel</li>
+                    </ul>
+                </div>
+            </article>
+
+            <article class="carte-formule">
+                <div class="formule-photo">
+                    <img src="{{ asset('images/panier-souplesse.jpg') }}" alt="Sac en tissu et cagette en bois réutilisable">
+                </div>
+                <div class="formule-corps">
+                    <span class="badge-formule badge-emeraude">Souplesse &amp; Règlement</span>
+                    <h3>Simple et sans contrainte</h3>
+                    <ul class="liste-coche">
+                        <li><strong>Paiement</strong> : prélèvement SEPA, virement ou chèque</li>
+                        <li><strong>Résiliation</strong> : possible pour la fin du mois en cours</li>
+                    </ul>
+                </div>
+            </article>
+        </div>
+
+        {# Bandeau inférieur discret #}
+        <div class="encart-delais">
+            <p class="encart-delais-texte">
+                <strong>Bon à savoir :</strong> prévenez le lundi avant 8h (livraisons mardi/mercredi)
+                ou le mardi avant 16h (livraisons jeudi/vendredi) pour reporter un panier.
+            </p>
+            <div class="encart-actions">
+                <a href="/carte-livraison" class="btn-cocagne-primaire" data-turbo="false">
+                    Voir les dépôts &amp; tournées
+                </a>
+                <a href="{{ path('app_contact') }}" class="btn-cocagne-secondaire">
+                    Nous contacter
+                </a>
+            </div>
+        </div>
+    </div>
+</section>
 {% endblock %}
