@@ -1,5 +1,5 @@
 body {
-    background-color: rgba(109, 202, 114, 0.618);
+    background-color: rgba(255, 255, 255, 0.618);
 }
 
 .page-container {
@@ -83,4 +83,560 @@ body {
     background: #edf2f7;
     border-radius: 4px;
     color: #4a5568;
+}
+
+
+/* ===================================================================== */
+
+
+/* SECTION : COMMENT FONCTIONNENT LES PANIERS                            */
+
+
+/* ===================================================================== */
+
+.section-paniers {
+    padding: 72px 24px;
+    background: #f5f9f5;
+    border-top: 1px solid #e3ece3;
+}
+
+.conteneur-accueil {
+    max-width: 1160px;
+    margin: 0 auto;
+}
+
+.section-entete {
+    text-align: center;
+    max-width: 740px;
+    margin: 0 auto 52px;
+}
+
+.surtitre-cocagne {
+    display: inline-block;
+    font-size: 0.76rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: #2e7d32;
+    background: #e4f3e5;
+    padding: 6px 14px;
+    border-radius: 999px;
+    margin-bottom: 14px;
+}
+
+.section-entete h2 {
+    font-size: 2.05rem;
+    font-weight: 800;
+    color: #1b3b1e;
+    margin: 0 0 12px;
+}
+
+.section-intro {
+    font-size: 1rem;
+    line-height: 1.6;
+    color: #4d5f4f;
+    margin: 0;
+}
+
+
+/* Frise chronologique horizontale */
+
+.frise-paniers {
+    list-style: none;
+    margin: 0 0 54px;
+    padding: 0;
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 24px;
+    position: relative;
+}
+
+.frise-paniers::before {
+    content: "";
+    position: absolute;
+    top: 23px;
+    left: 12.5%;
+    right: 12.5%;
+    height: 2px;
+    background: #b7d3b9;
+    z-index: 0;
+}
+
+.frise-etape {
+    text-align: center;
+    position: relative;
+    z-index: 1;
+    padding: 0 8px;
+}
+
+.frise-noeud {
+    width: 46px;
+    height: 46px;
+    margin: 0 auto 18px;
+    border-radius: 50%;
+    background: #f5f9f5;
+    border: 2px solid #9cc29f;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.frise-noeud span {
+    width: 34px;
+    height: 34px;
+    border-radius: 50%;
+    background: #356e38;
+    color: #ffffff;
+    font-weight: 700;
+    font-size: 0.95rem;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.frise-etape h3 {
+    font-size: 1rem;
+    font-weight: 700;
+    color: #1b3b1e;
+    margin: 0 0 8px;
+}
+
+.frise-etape p {
+    font-size: 0.88rem;
+    line-height: 1.55;
+    color: #4f6151;
+    margin: 0;
+}
+
+
+/* 3 cartes formules avec photos (aucun trait coloré au-dessus) */
+
+.grille-formules {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 24px;
+    margin-bottom: 32px;
+}
+
+.carte-formule {
+    background: #ffffff;
+    border: 1px solid #e1eae2;
+    border-radius: 14px;
+    overflow: hidden;
+    box-shadow: 0 4px 16px rgba(27, 59, 30, 0.05);
+    display: flex;
+    flex-direction: column;
+    transition: transform 0.2s ease, box-shadow 0.2s ease;
+}
+
+.carte-formule:hover {
+    transform: translateY(-3px);
+    box-shadow: 0 10px 24px rgba(27, 59, 30, 0.09);
+}
+
+.formule-photo {
+    width: 100%;
+    height: 195px;
+    background: #e9f1ea;
+    overflow: hidden;
+}
+
+.formule-photo img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+}
+
+.formule-corps {
+    padding: 20px 22px 24px;
+    flex: 1;
+}
+
+.badge-formule {
+    display: inline-block;
+    font-size: 0.72rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    padding: 4px 10px;
+    border-radius: 999px;
+}
+
+.badge-vert {
+    background: #e8f5e9;
+    color: #2e7d32;
+}
+
+.badge-ambre {
+    background: #fef3c7;
+    color: #a16207;
+}
+
+.badge-emeraude {
+    background: #e6f2ef;
+    color: #1f6454;
+}
+
+.carte-formule h3 {
+    font-size: 1.12rem;
+    font-weight: 700;
+    color: #1b3b1e;
+    margin: 10px 0 14px;
+}
+
+.liste-coche {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 9px;
+}
+
+.liste-coche li {
+    position: relative;
+    padding-left: 20px;
+    font-size: 0.89rem;
+    line-height: 1.5;
+    color: #3f5041;
+}
+
+.liste-coche li::before {
+    content: "✓";
+    position: absolute;
+    left: 0;
+    top: 0;
+    color: #2e7d32;
+    font-weight: 800;
+    font-size: 0.85rem;
+}
+
+
+/* Bandeau d'info en bas */
+
+.encart-delais {
+    background: #edf6ee;
+    border: 1px solid #d2e6d4;
+    border-radius: 12px;
+    padding: 16px 22px;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+}
+
+.encart-delais-texte {
+    margin: 0;
+    font-size: 0.9rem;
+    color: #1f3b22;
+    max-width: 680px;
+}
+
+.encart-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+}
+
+.btn-cocagne-primaire,
+.btn-cocagne-secondaire {
+    padding: 10px 18px;
+    border-radius: 8px;
+    font-weight: 600;
+    font-size: 0.88rem;
+    text-decoration: none;
+    display: inline-block;
+    transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+.btn-cocagne-primaire {
+    background: #356e38;
+    color: #ffffff;
+}
+
+.btn-cocagne-primaire:hover {
+    background: #28572b;
+    color: #ffffff;
+}
+
+.btn-cocagne-secondaire {
+    background: #ffffff;
+    color: #28572b;
+    border: 1px solid #b8d3ba;
+}
+
+.btn-cocagne-secondaire:hover {
+    background: #f2f9f2;
+    color: #1b3b1e;
+}
+
+
+/* Responsive mobile / tablette */
+
+@media (max-width: 960px) {
+    .grille-formules {
+        grid-template-columns: 1fr;
+    }
+    .frise-paniers {
+        grid-template-columns: 1fr;
+        gap: 24px;
+        padding-left: 12px;
+    }
+    .frise-paniers::before {
+        top: 23px;
+        bottom: 23px;
+        left: 34px;
+        right: auto;
+        width: 2px;
+        height: auto;
+    }
+    .frise-etape {
+        text-align: left;
+        padding-left: 64px;
+        min-height: 54px;
+    }
+    .frise-noeud {
+        position: absolute;
+        left: 0;
+        top: 0;
+        margin: 0;
+    }
+}
+
+
+/* ===================================================================== */
+
+
+/* PAGE MENTIONS LÉGALES                                                 */
+
+
+/* ===================================================================== */
+
+.page-mentions {
+    background: #f6f8f6;
+    padding: 40px 20px 64px;
+}
+
+.conteneur-mentions {
+    max-width: 860px;
+    margin: 0 auto;
+    background: #ffffff;
+    border: 1px solid #e1e9e1;
+    border-radius: 14px;
+    padding: 36px 40px;
+    box-shadow: 0 4px 16px rgba(0, 0, 0, 0.04);
+}
+
+.lien-retour-accueil {
+    display: inline-block;
+    margin-bottom: 18px;
+    color: #2e7d32;
+    font-weight: 600;
+    text-decoration: none;
+    font-size: 0.9rem;
+}
+
+.conteneur-mentions h1 {
+    font-size: 1.9rem;
+    color: #1b3b1e;
+    margin: 0 0 12px;
+    border-bottom: 2px solid #2e7d32;
+    padding-bottom: 12px;
+}
+
+.mentions-intro {
+    font-size: 0.95rem;
+    color: #465848;
+    line-height: 1.6;
+    margin-bottom: 26px;
+}
+
+.bloc-mention {
+    margin-bottom: 24px;
+}
+
+.bloc-mention h2 {
+    font-size: 1.12rem;
+    color: #2e7d32;
+    margin: 0 0 8px;
+}
+
+.bloc-mention p {
+    font-size: 0.93rem;
+    line-height: 1.65;
+    color: #2e3d30;
+    margin: 0 0 10px;
+}
+
+.bloc-mention a {
+    color: #2e7d32;
+    font-weight: 600;
+}
+
+
+/* ===================================================================== */
+
+
+/* FOOTER                                                                */
+
+
+/* ===================================================================== */
+
+.pied-de-page {
+    background: #1b3b1e;
+    color: #e6f0e7;
+    padding-top: 44px;
+    margin-top: auto;
+}
+
+.footer-contenu {
+    max-width: 1160px;
+    margin: 0 auto;
+    padding: 0 24px 36px;
+    display: grid;
+    grid-template-columns: 1.4fr 1fr 1fr;
+    gap: 32px;
+}
+
+.footer-marque {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin-bottom: 12px;
+}
+
+.footer-logo {
+    width: 44px;
+    height: 44px;
+    background: #ffffff;
+    border-radius: 8px;
+    padding: 4px;
+}
+
+.footer-marque strong {
+    display: block;
+    font-size: 1.05rem;
+    color: #ffffff;
+}
+
+.footer-marque span {
+    font-size: 0.82rem;
+    color: #b7d6ba;
+}
+
+.footer-texte,
+.footer-coordonnees {
+    font-size: 0.88rem;
+    line-height: 1.6;
+    color: #cfe0d1;
+    margin: 0 0 10px;
+}
+
+.footer-coordonnees a {
+    color: #9be2a0;
+    text-decoration: none;
+}
+
+.footer-colonne h4 {
+    font-size: 0.95rem;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: #ffffff;
+    margin: 0 0 14px;
+}
+
+.footer-liens {
+    list-style: none;
+    padding: 0;
+    margin: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 9px;
+}
+
+.footer-liens a {
+    color: #d6e6d8;
+    text-decoration: none;
+    font-size: 0.9rem;
+}
+
+.footer-liens a:hover {
+    color: #ffffff;
+    text-decoration: underline;
+}
+
+.footer-reseaux {
+    display: flex;
+    gap: 12px;
+    margin-top: 16px;
+}
+
+.footer-reseaux a {
+    width: 34px;
+    height: 34px;
+    border-radius: 50%;
+    background: rgba(255, 255, 255, 0.12);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.footer-reseaux a:hover {
+    background: #2e7d32;
+}
+
+.footer-reseaux img {
+    width: 17px;
+    height: 17px;
+    filter: brightness(0) invert(1);
+}
+
+.footer-bas {
+    border-top: 1px solid rgba(255, 255, 255, 0.14);
+    padding: 16px 24px;
+    max-width: 1160px;
+    margin: 0 auto;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 10px;
+    font-size: 0.84rem;
+    color: #b8cfb9;
+}
+
+.footer-bas-liens {
+    display: flex;
+    gap: 10px;
+    align-items: center;
+}
+
+.footer-bas-liens a {
+    color: #d6e6d8;
+    text-decoration: none;
+}
+
+.footer-bas-liens a:hover {
+    text-decoration: underline;
+}
+
+@media (max-width: 960px) {
+    .grille-etapes {
+        grid-template-columns: repeat(2, 1fr);
+    }
+    .grille-formules,
+    .footer-contenu {
+        grid-template-columns: 1fr;
+    }
+}
+
+@media (max-width: 560px) {
+    .grille-etapes {
+        grid-template-columns: 1fr;
+    }
+    .conteneur-mentions {
+        padding: 24px 20px;
+    }
 }
