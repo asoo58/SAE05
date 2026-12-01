@@ -10,6 +10,8 @@
 /public/bundles/
 /var/
 /vendor/
+
+/osrm-data/
 ###< symfony/framework-bundle ###
 
 ###> phpunit/phpunit ###

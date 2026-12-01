@@ -1,0 +1,836 @@
+{% extends 'base.html.twig' %}
+
+{% block title %}Planification & Carte de livraison — Réseau Cocagne{% endblock %}
+
+{% block stylesheets %}
+    {{ parent() }}
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <style>
+        .page-tournee {
+            background: #f5f7f6;
+            min-height: calc(100vh - 76px);
+            padding: 20px 28px 32px;
+            font-family: system-ui, -apple-system, sans-serif;
+            color: #1f2e21;
+        }
+        .est-cache { display: none !important; }
+
+        /* En-tête de page */
+        .barre-titre {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            flex-wrap: wrap;
+            gap: 14px;
+            margin-bottom: 18px;
+        }
+        .titre-gauche {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            flex-wrap: wrap;
+        }
+        .btn-retour-rond {
+            width: 36px;
+            height: 36px;
+            border-radius: 50%;
+            border: 1px solid #d5ded5;
+            background: #ffffff;
+            color: #2f4232;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            font-size: 1.05rem;
+            text-decoration: none;
+        }
+        .btn-retour-rond:hover { background: #edf3ed; }
+        .titre-principal {
+            font-size: 1.45rem;
+            font-weight: 800;
+            color: #2e7d32;
+            margin: 0;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        .titre-tournee-noir {
+            font-size: 1.35rem;
+            font-weight: 800;
+            color: #1c241d;
+            margin: 0;
+        }
+
+        /* ÉTAPE 1 : Grille 2 cartes */
+        .grille-planification {
+            display: grid;
+            grid-template-columns: 440px 1fr;
+            gap: 22px;
+            align-items: start;
+        }
+        .carte-blanche {
+            background: #ffffff;
+            border: 1px solid #e4eae4;
+            border-radius: 14px;
+            box-shadow: 0 4px 16px rgba(20, 40, 22, 0.05);
+            overflow: hidden;
+        }
+        .carte-entete {
+            padding: 16px 22px;
+            border-bottom: 1px solid #eef2ee;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+        }
+        .carte-entete h2 {
+            font-size: 1.02rem;
+            font-weight: 700;
+            margin: 0;
+            color: #1f2e21;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        .carte-corps { padding: 20px 22px; }
+
+        /* Formulaire gauche */
+        .champ-bloc { margin-bottom: 15px; }
+        .champ-bloc label {
+            display: block;
+            font-size: 0.84rem;
+            font-weight: 700;
+            color: #263528;
+            margin-bottom: 6px;
+        }
+        .champ-grille-2 {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 12px;
+        }
+        .champ-input, .champ-select {
+            width: 100%;
+            box-sizing: border-box;
+            padding: 10px 12px;
+            border: 1px solid #cfd9cf;
+            border-radius: 8px;
+            font-size: 0.9rem;
+            background: #ffffff;
+            color: #1f2e21;
+        }
+        .champ-input:focus, .champ-select:focus {
+            outline: none;
+            border-color: #2e7d32;
+            box-shadow: 0 0 0 3px rgba(46, 125, 50, 0.14);
+        }
+        .champ-couleur {
+            width: 100%;
+            height: 41px;
+            padding: 4px 6px;
+            border: 1px solid #cfd9cf;
+            border-radius: 8px;
+            background: #ffffff;
+            cursor: pointer;
+        }
+        .encart-capacite {
+            background: #f6f8f6;
+            border: 1px solid #e5ece5;
+            border-radius: 10px;
+            padding: 12px 14px;
+            margin: 16px 0 18px;
+        }
+        .encart-capacite-haut {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            font-size: 0.85rem;
+            font-weight: 700;
+            margin-bottom: 8px;
+        }
+        .jauge-barre-fond {
+            width: 100%;
+            height: 8px;
+            background: #dfe7df;
+            border-radius: 999px;
+            overflow: hidden;
+        }
+        .jauge-barre-plein {
+            height: 100%;
+            width: 0%;
+            background: #2e7d32;
+            border-radius: 999px;
+            transition: width 0.2s ease, background-color 0.2s ease;
+        }
+        .btn-creer-tournee {
+            width: 100%;
+            padding: 12px 16px;
+            background: #3d7536;
+            color: #ffffff;
+            border: none;
+            border-radius: 8px;
+            font-size: 0.95rem;
+            font-weight: 700;
+            cursor: pointer;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+        }
+        .btn-creer-tournee:hover { background: #2f5e2a; }
+        .btn-creer-tournee:disabled { opacity: 0.55; cursor: not-allowed; }
+
+        /* Tableau PDD droite */
+        .badge-compteur-noir {
+            background: #5c6873;
+            color: #ffffff;
+            font-size: 0.78rem;
+            font-weight: 700;
+            padding: 4px 11px;
+            border-radius: 999px;
+        }
+        .texte-aide {
+            font-size: 0.86rem;
+            color: #5c6e5e;
+            margin: 0 0 14px;
+        }
+        .table-pdd-scroll {
+            max-height: 470px;
+            overflow-y: auto;
+            border-top: 1px solid #e6ede6;
+        }
+        .table-pdd {
+            width: 100%;
+            border-collapse: collapse;
+        }
+        .table-pdd th {
+            position: sticky;
+            top: 0;
+            background: #ffffff;
+            text-align: left;
+            font-size: 0.84rem;
+            font-weight: 700;
+            color: #243326;
+            padding: 11px 10px;
+            border-bottom: 1px solid #dde5dd;
+            z-index: 2;
+        }
+        .table-pdd td {
+            padding: 12px 10px;
+            border-bottom: 1px solid #eef2ee;
+            vertical-align: middle;
+        }
+        .table-pdd tr.ligne-selectionnee { background: #f2faf2; }
+        .pdd-nom { font-weight: 700; font-size: 0.92rem; color: #1f2e21; }
+        .pdd-ville { font-size: 0.8rem; color: #687a6a; margin-top: 2px; }
+        .checkbox-pdd { width: 17px; height: 17px; accent-color: #2e7d32; cursor: pointer; }
+        .groupe-input-panier {
+            display: inline-flex;
+            align-items: center;
+            border: 1px solid #cfd9cf;
+            border-radius: 7px;
+            overflow: hidden;
+            background: #ffffff;
+        }
+        .groupe-input-panier input {
+            width: 56px;
+            border: none;
+            padding: 6px 8px;
+            font-size: 0.88rem;
+            text-align: left;
+            outline: none;
+        }
+        .groupe-input-panier span {
+            padding: 6px 10px;
+            background: #f3f6f3;
+            border-left: 1px solid #dfe6df;
+            font-size: 0.82rem;
+            color: #5b6c5d;
+        }
+
+        /* Badges catégories */
+        .badge-cat {
+            display: inline-block;
+            font-size: 0.75rem;
+            font-weight: 700;
+            padding: 3px 9px;
+            border-radius: 6px;
+            border: 1px solid transparent;
+        }
+        .badge-ouvert { background: #eaf7ec; color: #2e7d32; border-color: #c5e6c9; }
+        .badge-reserve { background: #fff4e5; color: #b76e00; border-color: #f5d8a8; }
+        .badge-pro { background: #f3e8ff; color: #7e22ce; border-color: #dec2fa; }
+
+        /* ÉTAPE 2 : Visualisation & Drag & Drop */
+        .banniere-succes {
+            background: #e1f2e7;
+            border: 1px solid #b9dfc6;
+            color: #1f5130;
+            border-radius: 10px;
+            padding: 12px 18px;
+            margin-bottom: 16px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            font-size: 0.92rem;
+            font-weight: 500;
+        }
+        .badge-code-tournee {
+            padding: 5px 12px;
+            border-radius: 7px;
+            font-size: 0.82rem;
+            font-weight: 800;
+            color: #163018;
+            letter-spacing: 0.03em;
+        }
+        .badge-jour {
+            background: #ffffff;
+            border: 1px solid #d9e2d9;
+            padding: 4px 10px;
+            border-radius: 7px;
+            font-size: 0.82rem;
+            font-weight: 600;
+            color: #394b3b;
+        }
+        .actions-entete {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            flex-wrap: wrap;
+        }
+        .btn-contour {
+            padding: 8px 14px;
+            border-radius: 999px;
+            border: 1px solid #cfd8cf;
+            background: #ffffff;
+            color: #263528;
+            font-size: 0.85rem;
+            font-weight: 600;
+            cursor: pointer;
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+        }
+        .btn-contour:hover { background: #f3f7f3; }
+        .btn-optimiser {
+            border-color: #7c8ce0;
+            color: #3f51b5;
+        }
+        .btn-optimiser:hover { background: #eef1fc; }
+        .btn-feuille-route {
+            background: #2e7d32;
+            border-color: #2e7d32;
+            color: #ffffff;
+        }
+        .btn-feuille-route:hover { background: #236426; }
+
+        .grille-visualisation {
+            display: grid;
+            grid-template-columns: 400px 1fr;
+            gap: 18px;
+            align-items: stretch;
+        }
+        .panneau-arrets {
+            background: #ffffff;
+            border: 1px solid #e2e8e2;
+            border-radius: 14px;
+            display: flex;
+            flex-direction: column;
+            max-height: 670px;
+            overflow: hidden;
+        }
+        .panneau-arrets-entete {
+            padding: 14px 18px;
+            border-bottom: 1px solid #eef2ee;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+        }
+        .panneau-arrets-liste {
+            padding: 14px 16px;
+            overflow-y: auto;
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+            flex: 1;
+        }
+        .carte-arret-visu {
+            border: 1px solid #dde5dd;
+            border-radius: 10px;
+            padding: 12px;
+            background: #ffffff;
+            display: flex;
+            gap: 10px;
+            align-items: flex-start;
+            transition: border-color 0.15s, box-shadow 0.15s, opacity 0.15s;
+        }
+        .carte-arret-visu.arret-base {
+            background: #eef7f0;
+            border-color: #2e7d32;
+        }
+        .carte-arret-visu.arret-draggable { cursor: grab; }
+        .carte-arret-visu.en-deplacement { opacity: 0.45; border-style: dashed; }
+        .carte-arret-visu.survol-depot {
+            border-color: #2e7d32;
+            box-shadow: 0 0 0 2px rgba(46, 125, 50, 0.22);
+        }
+        .col-ordre {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 4px;
+            flex-shrink: 0;
+        }
+        .pastille-num {
+            width: 26px;
+            height: 26px;
+            border-radius: 50%;
+            background: #4e6352;
+            color: #ffffff;
+            font-size: 0.8rem;
+            font-weight: 700;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        .pastille-base { background: #2e7d32; }
+        .heure-sous-pastille {
+            font-size: 0.72rem;
+            font-weight: 700;
+            color: #5c6e5e;
+        }
+        .arret-corps { flex: 1; min-width: 0; }
+        .arret-titre { font-weight: 700; font-size: 0.92rem; color: #1d2b1f; }
+        .arret-adresse {
+            font-size: 0.78rem;
+            color: #657667;
+            margin: 3px 0 8px;
+        }
+        .arret-badges {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 6px;
+            align-items: center;
+        }
+        .badge-neutre {
+            font-size: 0.74rem;
+            font-weight: 600;
+            background: #f1f4f1;
+            color: #3d4e3f;
+            padding: 3px 8px;
+            border-radius: 6px;
+        }
+        .badge-chargement {
+            font-size: 0.76rem;
+            font-weight: 700;
+            background: #2e7d32;
+            color: #ffffff;
+            padding: 4px 10px;
+            border-radius: 6px;
+        }
+        .arret-actions-droite {
+            display: flex;
+            flex-direction: column;
+            gap: 4px;
+            align-items: center;
+        }
+        .btn-mini {
+            width: 24px;
+            height: 24px;
+            border-radius: 6px;
+            border: 1px solid #dce4dc;
+            background: #fafcfa;
+            color: #4a5d4c;
+            cursor: pointer;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 0.75rem;
+            padding: 0;
+        }
+        .btn-mini:hover { background: #e8f2e8; color: #1f2e21; }
+
+        /* Carte droite */
+        .panneau-carte {
+            background: #ffffff;
+            border: 1px solid #e2e8e2;
+            border-radius: 14px;
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+            min-height: 620px;
+        }
+        .carte-barre-haut {
+            padding: 12px 18px;
+            border-bottom: 1px solid #eef2ee;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            flex-wrap: wrap;
+            gap: 10px;
+            font-size: 0.85rem;
+            font-weight: 700;
+            color: #364738;
+        }
+        .legende-carte {
+            display: flex;
+            align-items: center;
+            gap: 14px;
+            font-size: 0.8rem;
+            font-weight: 600;
+        }
+        .legende-item {
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+        }
+        .point-legende {
+            width: 10px;
+            height: 10px;
+            border-radius: 50%;
+            display: inline-block;
+        }
+        .zone-leaflet { flex: 1; width: 100%; min-height: 490px; }
+        .bandeau-resume-bas {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 16px;
+            padding: 12px 20px;
+            border-top: 1px solid #eef2ee;
+            background: #fbfdfb;
+        }
+        .resume-item span {
+            display: block;
+            font-size: 0.72rem;
+            text-transform: uppercase;
+            font-weight: 700;
+            color: #6b7c6d;
+        }
+        .resume-item strong { font-size: 1.15rem; color: #1f2e21; }
+
+        @media (max-width: 1040px) {
+            .grille-planification, .grille-visualisation {
+                grid-template-columns: 1fr;
+            }
+        }
+    </style>
+{% endblock %}
+
+{% block body %}
+<div
+    class="page-tournee"
+    data-controller="carte-livraison"
+    data-carte-livraison-depots-value="{{ depots|json_encode|e('html_attr') }}"
+    data-carte-livraison-vehicules-value="{{ vehicules|json_encode|e('html_attr') }}"
+    data-carte-livraison-depart-value="{{ depart|json_encode|e('html_attr') }}"
+    data-carte-livraison-url-calcul-value="{{ path('app_carte_livraison_calculer') }}"
+    data-carte-livraison-url-optimiser-value="{{ path('app_carte_livraison_optimiser') }}"
+>
+    {# ===================================================================== #}
+    {# ÉTAPE 1 : PLANIFICATION & SÉLECTION DES POINTS DE DÉPÔTS              #}
+    {# ===================================================================== #}
+    <section data-carte-livraison-target="vuePlanification">
+        <div class="barre-titre">
+            <div class="titre-gauche">
+                <a href="{{ path('app_home') }}" class="btn-retour-rond" title="Retour à l'accueil">←</a>
+                <h1 class="titre-principal">Planification d'une nouvelle tournée de livraison</h1>
+            </div>
+        </div>
+
+        <div class="grille-planification">
+            {# CARTE GAUCHE : Configuration de la tournée #}
+            <div class="carte-blanche">
+                <div class="carte-entete">
+                    <h2>Configuration de la tournée</h2>
+                </div>
+                <div class="carte-corps">
+                    <div class="champ-bloc">
+                        <label for="nom-tournee">Nom de la tournée</label>
+                        <input
+                            id="nom-tournee"
+                            type="text"
+                            class="champ-input"
+                            value="Tournée Plaine Vosgienne"
+                            data-carte-livraison-target="inputNom"
+                        >
+                    </div>
+
+                    <div class="champ-bloc champ-grille-2">
+                        <div>
+                            <label for="code-tournee">Code tournée</label>
+                            <input
+                                id="code-tournee"
+                                type="text"
+                                class="champ-input"
+                                value="T-VENDREDI-01"
+                                data-carte-livraison-target="inputCode"
+                            >
+                        </div>
+                        <div>
+                            <label for="couleur-tournee">Couleur d'affichage</label>
+                            <input
+                                id="couleur-tournee"
+                                type="color"
+                                class="champ-couleur"
+                                value="#86ef7d"
+                                data-carte-livraison-target="inputCouleur"
+                            >
+                        </div>
+                    </div>
+
+                    <div class="champ-bloc champ-grille-2">
+                        <div>
+                            <label for="jour-preparation">Jour préparation</label>
+                            <select id="jour-preparation" class="champ-select" data-carte-livraison-target="selectJourPrep">
+                                {% for jour in ['Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi'] %}
+                                    <option value="{{ jour }}" {{ jour == 'Jeudi' ? 'selected' : '' }}>{{ jour }}</option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                        <div>
+                            <label for="jour-livraison">Jour livraison</label>
+                            <select id="jour-livraison" class="champ-select" data-carte-livraison-target="selectJourLivraison">
+                                {% for jour in ['Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi'] %}
+                                    <option value="{{ jour }}" {{ jour == 'Vendredi' ? 'selected' : '' }}>{{ jour }}</option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                    </div>
+
+                    <div class="champ-bloc">
+                        <label for="select-vehicule">Camionnette utilitaire</label>
+                        <select
+                            id="select-vehicule"
+                            class="champ-select"
+                            data-carte-livraison-target="selectVehicule"
+                            data-action="change->carte-livraison#mettreAJourCapacitePlanif"
+                        >
+                            {% for vehicule in vehicules %}
+                                <option value="{{ vehicule.id }}" data-capacite="{{ vehicule.capacite }}">
+                                    {{ vehicule.nom }} ({{ vehicule.immatriculation }}) - Capacité : {{ vehicule.capacite }} paniers
+                                </option>
+                            {% else %}
+                                <option value="" data-capacite="40">Camionnette standard - Capacité : 40 paniers</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+
+                    <div class="encart-capacite">
+                        <div class="encart-capacite-haut">
+                            <span>Capacité véhicule :</span>
+                            <span data-carte-livraison-target="texteCapacitePlanif">0 / 40 paniers (0%)</span>
+                        </div>
+                        <div class="jauge-barre-fond">
+                            <div class="jauge-barre-plein" data-carte-livraison-target="barreCapacitePlanif"></div>
+                        </div>
+                    </div>
+
+                    <button
+                        type="button"
+                        class="btn-creer-tournee"
+                        data-carte-livraison-target="boutonCreer"
+                        data-action="click->carte-livraison#creerEtTracer"
+                    >
+                        ✓ Créer et tracer l'itinéraire
+                    </button>
+                </div>
+            </div>
+
+            {# CARTE DROITE : Sélection des PDD #}
+            <div class="carte-blanche">
+                <div class="carte-entete">
+                    <h2>Sélection des points de dépôts (PDD)</h2>
+                    <span class="badge-compteur-noir" data-carte-livraison-target="badgeNbSelectionnes">0 sélectionné(s)</span>
+                </div>
+                <div class="carte-corps" style="padding-top: 14px;">
+                    <p class="texte-aide">
+                        Cochez les dépôts à desservir et saisissez le nombre de paniers attendus. La base de départ est automatiquement le Jardin de Thaon.
+                    </p>
+
+                    <div class="table-pdd-scroll">
+                        <table class="table-pdd">
+                            <thead>
+                                <tr>
+                                    <th style="width: 36px;"></th>
+                                    <th>Point de dépôt</th>
+                                    <th style="width: 105px;">Catégorie</th>
+                                    <th style="width: 145px;">Paniers à livrer</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for depot in depots %}
+                                    <tr data-id-depot="{{ depot.id }}">
+                                        <td>
+                                            <input
+                                                type="checkbox"
+                                                class="checkbox-pdd"
+                                                data-id-depot="{{ depot.id }}"
+                                                data-action="change->carte-livraison#basculerDepot"
+                                            >
+                                        </td>
+                                        <td>
+                                            <div class="pdd-nom">{{ depot.nom }}</div>
+                                            <div class="pdd-ville">{{ depot.ville }} (Max : {{ depot.capacite_max }} paniers)</div>
+                                        </td>
+                                        <td>
+                                            <span class="badge-cat badge-{{ depot.categorie_type }}">
+                                                {{ depot.categorie_libelle }}
+                                            </span>
+                                        </td>
+                                        <td>
+                                            <div class="groupe-input-panier">
+                                                <input
+                                                    type="number"
+                                                    min="1"
+                                                    max="{{ depot.capacite_max }}"
+                                                    value="{{ min(15, depot.capacite_max) }}"
+                                                    data-input-paniers="{{ depot.id }}"
+                                                    data-action="input->carte-livraison#mettreAJourCapacitePlanif"
+                                                >
+                                                <span>/ {{ depot.capacite_max }}</span>
+                                            </div>
+                                        </td>
+                                    </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    {# ===================================================================== #}
+    {# ÉTAPE 2 : VISUALISATION CARTE, RÉORDONNANCEMENT & FEUILLE DE ROUTE    #}
+    {# ===================================================================== #}
+    <section class="est-cache" data-carte-livraison-target="vueVisualisation">
+        <div class="banniere-succes" data-carte-livraison-target="banniereSucces">
+            <span data-carte-livraison-target="texteBanniere">Itinéraire calculé.</span>
+            <button
+                type="button"
+                style="background: none; border: none; font-size: 1.1rem; cursor: pointer; color: inherit;"
+                data-action="click->carte-livraison#fermerBanniere"
+            >×</button>
+        </div>
+
+        <div class="barre-titre">
+            <div class="titre-gauche">
+                <button
+                    type="button"
+                    class="btn-retour-rond"
+                    title="Modifier la sélection des dépôts"
+                    data-action="click->carte-livraison#retourPlanification"
+                >←</button>
+                <span class="badge-code-tournee" data-carte-livraison-target="visuBadgeCode">T-VENDREDI-01</span>
+                <h1 class="titre-tournee-noir" data-carte-livraison-target="visuTitre">Tournée</h1>
+                <span class="badge-jour" data-carte-livraison-target="visuJour">Livraison : Vendredi</span>
+            </div>
+
+            <div class="actions-entete">
+                <button
+                    type="button"
+                    class="btn-contour btn-optimiser"
+                    data-action="click->carte-livraison#optimiserParcours"
+                >
+                    ✦ Optimiser le parcours (2-opt)
+                </button>
+
+                {# Formulaire caché pour ouvrir/télécharger la feuille de route avec l'ordre exact #}
+                <form
+                    method="post"
+                    action="{{ path('app_carte_livraison_feuille_de_route') }}"
+                    target="_blank"
+                    data-carte-livraison-target="formFeuilleDeRoute"
+                    style="display: inline;"
+                >
+                    <input type="hidden" name="tournee_json" data-carte-livraison-target="inputTourneeJson">
+                    <button
+                        type="button"
+                        class="btn-contour btn-feuille-route"
+                        data-action="click->carte-livraison#ouvrirFeuilleDeRoute"
+                    >
+                        Feuille de route (PDF / Imprimer)
+                    </button>
+                </form>
+            </div>
+        </div>
+
+        <div class="grille-visualisation">
+            {# PANNEAU GAUCHE : Arrêts réordonnables #}
+            <aside class="panneau-arrets">
+                <div class="panneau-arrets-entete">
+                    <strong style="font-size: 0.95rem;">
+                        Arrêts planifiés (<span data-carte-livraison-target="visuCompteurArrets">1</span>)
+                    </strong>
+                    <span class="badge-neutre" data-carte-livraison-target="visuStatutOrdre">Glisser pour réordonner</span>
+                </div>
+
+                <div class="panneau-arrets-liste">
+                    {# Point de départ fixe #}
+                    <div class="carte-arret-visu arret-base">
+                        <div class="col-ordre">
+                            <span class="pastille-num pastille-base">D</span>
+                            <span class="heure-sous-pastille">08:00</span>
+                        </div>
+                        <div class="arret-corps">
+                            <div class="arret-titre">{{ depart.nom }}</div>
+                            <div class="arret-adresse">{{ depart.adresse }}</div>
+                            <span class="badge-chargement">
+                                Chargement initial : <span data-carte-livraison-target="visuTotalPaniers">0</span> paniers
+                            </span>
+                        </div>
+                        <div class="arret-actions-droite">
+                            <button
+                                type="button"
+                                class="btn-mini"
+                                title="Centrer la carte sur le Jardin"
+                                data-action="click->carte-livraison#centrerSurDepart"
+                            >◎</button>
+                        </div>
+                    </div>
+
+                    {# Liste dynamique Drag & Drop + flèches ↑/↓ #}
+                    <div
+                        data-carte-livraison-target="listeArretsVisu"
+                        style="display: flex; flex-direction: column; gap: 10px;"
+                    ></div>
+                </div>
+            </aside>
+
+            {# PANNEAU DROIT : Carte Leaflet + Légende + Résumé #}
+            <div class="panneau-carte">
+                <div class="carte-barre-haut">
+                    <span>Visualisation cartographique (Leaflet &amp; OpenStreetMap)</span>
+                    <div class="legende-carte">
+                        <span class="legende-item"><span class="point-legende" style="background: #2e7d32;"></span> Ouvert</span>
+                        <span class="legende-item"><span class="point-legende" style="background: #e67e22;"></span> Réservé</span>
+                        <span class="legende-item"><span class="point-legende" style="background: #8e44ad;"></span> Pro</span>
+                        <span class="legende-item"><span class="point-legende" style="background: #1b4d20;"></span> Jardin (Base)</span>
+                    </div>
+                </div>
+
+                <div class="zone-leaflet" data-carte-livraison-target="carte"></div>
+
+                <div class="bandeau-resume-bas">
+                    <div class="resume-item">
+                        <span>Distance totale</span>
+                        <strong data-carte-livraison-target="visuDistance">0,0 km</strong>
+                    </div>
+                    <div class="resume-item">
+                        <span>Durée estimée (trajet + déchargement)</span>
+                        <strong data-carte-livraison-target="visuDuree">0 min</strong>
+                    </div>
+                    <div class="resume-item">
+                        <span>Charge du véhicule</span>
+                        <strong data-carte-livraison-target="visuCharge">0 / 40 paniers (0%)</strong>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+</div>
+{% endblock %}
+
+{% block javascripts %}
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    {{ parent() }}
+{% endblock %}
