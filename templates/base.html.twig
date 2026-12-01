@@ -47,14 +47,25 @@
            class="nav-lien {{ route_actuelle starts with 'app_carte_livraison' ? 'actif' : '' }}">
             Dépôts &amp; Tournées
         </a>
+        <a href="{{ path('app_tournees') }}"
+           class="nav-lien {{ route_actuelle starts with 'app_tournees' ? 'actif' : '' }}">
+            Organiser les tournées
+        </a>
         <a href="#recettes" class="nav-lien">Recettes</a>
         <a href="{{ path('app_contact') }}"
            class="nav-lien {{ route_actuelle == 'app_contact' ? 'actif' : '' }}">
             Contact
         </a>
         <a href="{{ path('app_api_page') }}" class="nav-lien">API</a>
-
     </nav>
+
+    {# --- Espace Compte / Connexion --- #}
+    <div class="actions-header">
+        {% if app.user %}
+            <span class="nomconnex">{{ app.user.userIdentifier }}</span>
+            <a href="{{ path('app_logout') }}" class="btn btn-sm">Déconnexion</a>
+        {% endif %}
+    </div>
 </header>
 {% endblock %}
 
