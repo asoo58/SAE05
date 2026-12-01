@@ -21,5 +21,9 @@ final class HomeController extends AbstractController
     public function mentionsLegales(): Response
     {
         return $this->render('home/mentions_legales.html.twig');
+    #[Route('/documentation-api', name: 'app_api_page')]
+    public function apiPage(): Response
+    {
+        return $this->render('home/api.html.twig');
     }
 }
