@@ -32,8 +32,20 @@ class Employe
     #[ORM\Column(options: ['default' => true])]
     private bool $actif = true;
 
-    public function getUtilisateur(): ?Utilisateur { return $this->utilisateur; }
-    public function setUtilisateur(?Utilisateur $utilisateur): static { $this->utilisateur = $utilisateur; return $this; }
+    #[ORM\OneToOne(mappedBy: 'employe')]
+    private ?Chauffeur $chauffeur = null;
+
+    public function getUtilisateur(): ?Utilisateur
+    {
+        return $this->utilisateur;
+    }
+
+    public function setUtilisateur(?Utilisateur $utilisateur): static
+    {
+        $this->utilisateur = $utilisateur;
+
+        return $this;
+    }
 
     #[Groups(['api_read'])]
     public function getId(): ?int
@@ -85,6 +97,26 @@ class Employe
     public function setActif(bool $actif): static
     {
         $this->actif = $actif;
+
+        return $this;
+    }
+
+    public function getChauffeur(): ?Chauffeur
+    {
+        return $this->chauffeur;
+    }
+
+    public function setChauffeur(?Chauffeur $chauffeur): static
+    {
+        if ($chauffeur === null && $this->chauffeur !== null) {
+            $this->chauffeur->setEmploye(null);
+        }
+
+        if ($chauffeur !== null && $chauffeur->getEmploye() !== $this) {
+            $chauffeur->setEmploye($this);
+        }
+
+        $this->chauffeur = $chauffeur;
 
         return $this;
     }
