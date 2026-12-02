@@ -99,12 +99,22 @@ export default class extends Controller {
         const capaciteMax = this.obtenirCapaciteVehicule();
         const totalPaniers = selection.reduce((somme, item) => somme + item.nb_paniers, 0);
         const pourcentage = capaciteMax > 0 ? Math.round((totalPaniers / capaciteMax) * 100) : 0;
+        const capaciteDepassee = capaciteMax > 0 && totalPaniers > capaciteMax;
+        const depotDepasse = selection.find((item) => item.nb_paniers > item.capacite_max);
 
         this.badgeNbSelectionnesTarget.textContent = `${selection.length} sélectionné(s)`;
-        this.texteCapacitePlanifTarget.textContent = `${totalPaniers} / ${capaciteMax} paniers (${pourcentage}%)`;
+
+        if (capaciteDepassee) {
+            this.texteCapacitePlanifTarget.textContent = `Capacité dépassée : ${totalPaniers} / ${capaciteMax} paniers (${pourcentage}%)`;
+        } else if (depotDepasse) {
+            this.texteCapacitePlanifTarget.textContent = `Capacité du dépôt dépassée : ${depotDepasse.nom} (${depotDepasse.nb_paniers} / ${depotDepasse.capacite_max} paniers)`;
+        } else {
+            this.texteCapacitePlanifTarget.textContent = `${totalPaniers} / ${capaciteMax} paniers (${pourcentage}%)`;
+        }
+
         this.barreCapacitePlanifTarget.style.width = `${Math.min(100, pourcentage)}%`;
 
-        if (capaciteMax > 0 && totalPaniers > capaciteMax) {
+        if (capaciteDepassee || depotDepasse) {
             this.barreCapacitePlanifTarget.style.backgroundColor = '#c62828';
         } else if (pourcentage >= 85) {
             this.barreCapacitePlanifTarget.style.backgroundColor = '#ed6c02';
@@ -112,12 +122,19 @@ export default class extends Controller {
             this.barreCapacitePlanifTarget.style.backgroundColor = '#2e7d32';
         }
 
-        this.boutonCreerTarget.disabled = selection.length === 0;
+        this.boutonCreerTarget.disabled =
+            selection.length === 0 || capaciteDepassee || Boolean(depotDepasse);
     }
 
     async creerEtTracer() {
         const selection = this.lireSelectionDepuisTableau();
-        if (selection.length === 0) {
+        const capaciteMax = this.obtenirCapaciteVehicule();
+        const totalPaniers = selection.reduce((somme, item) => somme + item.nb_paniers, 0);
+        const capaciteDepassee = capaciteMax > 0 && totalPaniers > capaciteMax;
+        const depotDepasse = selection.some((item) => item.nb_paniers > item.capacite_max);
+
+        if (selection.length === 0 || capaciteDepassee || depotDepasse) {
+            this.mettreAJourCapacitePlanif();
             return;
         }
 
