@@ -16,6 +16,12 @@ final class HomeController extends AbstractController
         ]);
     }
 
+    #[Route('/mentions-legales', name: 'app_mentions_legales', methods: ['GET'])]
+    public function mentionsLegales(): Response
+    {
+        return $this->render('home/mentions_legales.html.twig');
+    }
+
     #[Route('/documentation-api', name: 'app_api_page')]
     public function apiPage(): Response
     {

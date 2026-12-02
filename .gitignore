@@ -13,7 +13,7 @@
 
 /osrm-data/
 ###< symfony/framework-bundle ###
-
+/osrm-data/
 ###> phpunit/phpunit ###
 /phpunit.xml
 /.phpunit.cache/
