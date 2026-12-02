@@ -1,487 +1,210 @@
 {% extends 'base.html.twig' %}
 
-{% block title %}Feuille de route de livraison — Réseau Cocagne{% endblock %}
+{% block title %}Feuille de route — Les Jardins de Cocagne{% endblock %}
 
 {% block stylesheets %}
     {{ parent() }}
     <style>
-        .fdr-conteneur {
-            max-width: 1120px;
-            margin: 24px auto;
-            padding: 0 16px 48px;
-            font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-            color: #1a241b;
+        body.my-page {
+            background-color: #f2f4f2;
         }
-        .fdr-barre-outils {
-            background: #ffffff;
-            border: 1px solid #d7e2d7;
-            border-radius: 12px;
-            padding: 14px 18px;
-            margin-bottom: 24px;
+        .fdr-wrap {
+            max-width: 1140px;
+            margin: 24px auto 48px;
+            padding: 0 20px;
+            font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+            color: #1e241f;
+        }
+        .fdr-outils {
             display: flex;
-            flex-wrap: wrap;
             justify-content: space-between;
             align-items: center;
             gap: 12px;
+            margin-bottom: 18px;
+        }
+        .fdr-btn {
+            padding: 9px 16px;
+            border-radius: 6px;
+            font-size: 0.88rem;
+            font-weight: 600;
+            text-decoration: none;
+            border: 1px solid #c6cfc7;
+            background: #ffffff;
+            color: #1e241f;
+        }
+        .fdr-btn:hover { background: #f3f6f3; color: #111111; }
+        .fdr-btn-dl {
+            background: #2d5a30;
+            border-color: #2d5a30;
+            color: #ffffff;
+        }
+        .fdr-btn-dl:hover { background: #214524; color: #ffffff; }
+
+        .fdr-feuille {
+            background: #ffffff;
+            border: 1px solid #d4dcd4;
+            border-radius: 6px;
+            padding: 26px 30px;
             box-shadow: 0 2px 8px rgba(0, 0, 0, 0.04);
         }
-        .fdr-actions {
-            display: flex;
-            flex-wrap: wrap;
-            align-items: center;
-            gap: 10px;
-        }
-        .btn-fdr {
-            padding: 9px 15px;
-            border-radius: 8px;
-            font-weight: 600;
-            font-size: 0.88rem;
-            border: 1px solid #cfd9cf;
-            background: #ffffff;
-            color: #1f2e21;
-            cursor: pointer;
-            text-decoration: none;
-            display: inline-flex;
-            align-items: center;
-            gap: 6px;
-        }
-        .btn-fdr:hover { background: #f2f7f2; }
-        .btn-fdr-primaire {
-            background: #2e7d32;
-            color: #ffffff;
-            border-color: #2e7d32;
-        }
-        .btn-fdr-primaire:hover { background: #236426; }
-
-        /* Feuille A4 */
-        .fdr-page {
-            background: #ffffff;
-            border: 1px solid #dce5dc;
-            border-radius: 12px;
-            padding: 26px 30px;
-            margin-bottom: 28px;
-            box-shadow: 0 2px 10px rgba(0, 0, 0, 0.04);
-        }
-        .fdr-entete-page {
+        .fdr-entete {
             display: flex;
             justify-content: space-between;
-            align-items: flex-start;
-            border-bottom: 3px solid #2e7d32;
-            padding-bottom: 14px;
-            margin-bottom: 18px;
+            align-items: flex-end;
             gap: 16px;
+            padding-bottom: 12px;
+            margin-bottom: 16px;
+            border-bottom: 2px solid #2d5a30;
         }
-        .fdr-surtitre {
-            font-size: 0.74rem;
+        .fdr-entete h1 {
+            margin: 0;
+            font-size: 1.5rem;
             font-weight: 700;
-            text-transform: uppercase;
-            letter-spacing: 0.06em;
-            color: #2e7d32;
-            margin-bottom: 4px;
-        }
-        .fdr-entete-page h1, .fdr-entete-page h2 {
-            margin: 0 0 6px;
-            font-size: 1.45rem;
-            color: #132215;
+            color: #141a15;
         }
         .fdr-meta {
-            font-size: 0.88rem;
-            color: #465848;
-            line-height: 1.5;
+            font-size: 0.85rem;
+            color: #546056;
+            margin-top: 3px;
         }
-        .fdr-encart-total-haut {
-            background: #eef7ef;
-            border: 1.5px solid #2e7d32;
-            border-radius: 10px;
-            padding: 10px 18px;
-            text-align: center;
-            min-width: 145px;
-        }
-        .fdr-encart-total-haut span {
-            display: block;
-            font-size: 0.72rem;
-            text-transform: uppercase;
-            font-weight: 700;
-            color: #2e7d32;
-        }
-        .fdr-encart-total-haut strong {
-            font-size: 1.7rem;
-            line-height: 1.15;
-            color: #1b4d20;
+        .fdr-meta-droite {
+            text-align: right;
+            font-size: 0.85rem;
+            color: #546056;
+            white-space: nowrap;
         }
 
-        /* Tableau récapitulatif inspiré du document Cocagne mais modernisé */
-        .fdr-table {
+        .fdr-grille {
             width: 100%;
             border-collapse: collapse;
-            margin-bottom: 18px;
+            border: 1.5px solid #2d5a30;
             font-size: 0.88rem;
-            table-layout: auto;
         }
-        .fdr-table th, .fdr-table td {
-            border: 1px solid #c9d5ca;
+        .fdr-grille th,
+        .fdr-grille td {
+            border: 1px solid #d4dcd4;
             padding: 8px 10px;
-            text-align: left;
             vertical-align: middle;
         }
-        .fdr-table thead th {
-            background: #1f4e24;
+        .fdr-grille thead th {
+            background: #2d5a30;
             color: #ffffff;
+            font-weight: 600;
+            border-color: #2d5a30;
+            text-align: left;
+        }
+        .fdr-grille thead th.num,
+        .fdr-grille td.num {
+            text-align: center;
+        }
+        .fdr-grille tbody tr:nth-child(even) {
+            background: #f6f9f6;
+        }
+        .fdr-grille td.nom { font-weight: 600; color: #141a15; }
+        .fdr-grille td.nu { text-align: center; color: #4a564c; width: 48px; }
+        .fdr-grille td.nb { text-align: center; font-weight: 600; width: 52px; }
+        .fdr-grille td.zero { color: #c2cac3; font-weight: 400; }
+        .fdr-grille td.qte {
+            text-align: center;
             font-weight: 700;
-            font-size: 0.8rem;
-            text-transform: uppercase;
-            letter-spacing: 0.02em;
-            border-color: #1f4e24;
+            width: 58px;
+            background: #edf4ed;
+            border-left: 1.5px solid #b8cbb9;
         }
-        .fdr-table tbody tr:nth-child(even) {
-            background: #f6faf6;
-        }
-        .fdr-table td.centre, .fdr-table th.centre { text-align: center; }
-        .col-adresse {
-            max-width: 280px;
-            white-space: normal;
-            word-wrap: break-word;
-            line-height: 1.35;
-            color: #2e3d30;
-        }
-        .pastille-ordre-pdf {
-            display: inline-flex;
-            align-items: center;
-            justify-content: center;
-            width: 24px;
-            height: 24px;
-            border-radius: 50%;
-            background: #2e7d32;
-            color: #ffffff;
-            font-weight: 800;
-            font-size: 0.8rem;
-        }
-        .badge-num-pdd {
-            font-family: ui-monospace, SFMono-Regular, monospace;
-            font-size: 0.82rem;
-            font-weight: 700;
-            background: #edf2ed;
-            color: #344736;
-            padding: 2px 6px;
-            border-radius: 5px;
-        }
-        .qte-zero {
-            color: #c2cbc3;
-            font-weight: 400;
-        }
-        .qte-active {
-            color: #132215;
-            font-weight: 800;
-            font-size: 0.94rem;
-        }
-        .col-total-ligne {
-            background: #edf6ee !important;
-            font-weight: 800;
-            color: #1b4d20;
-            border-left: 2px solid #2e7d32 !important;
-        }
-        .case-cocher-pdf {
-            display: inline-block;
-            width: 18px;
-            height: 18px;
-            border: 1.8px solid #536656;
-            border-radius: 4px;
-            background: #ffffff;
-        }
-        .fdr-table tfoot td {
-            background: #e2f2e4;
-            font-weight: 800;
-            font-size: 0.95rem;
-            color: #143818;
-            border-top: 2.5px solid #1f4e24;
-            border-bottom: 2px solid #1f4e24;
-        }
-        .fdr-table tfoot td.col-total-general {
-            background: #1f4e24;
-            color: #ffffff;
-            font-size: 1.05rem;
-        }
-
-        /* Détails des pages PDD */
-        .fdr-encart-depot {
-            background: #f4f9f4;
-            border-left: 4px solid #2e7d32;
-            padding: 12px 16px;
-            border-radius: 6px;
-            margin-bottom: 18px;
-            display: grid;
-            grid-template-columns: repeat(3, 1fr);
-            gap: 12px;
-            font-size: 0.9rem;
-        }
-        .fdr-encart-depot strong {
-            display: block;
-            font-size: 0.74rem;
-            text-transform: uppercase;
-            color: #5c6e5e;
-            margin-bottom: 2px;
-        }
-        .case-signature {
-            min-width: 155px;
-            height: 36px;
-            background: #ffffff;
-        }
-        .fdr-synthese-bas {
-            margin-top: 16px;
-            padding: 12px 16px;
-            background: #f8faf8;
-            border: 1px solid #cbd7cb;
-            border-radius: 8px;
-        }
-        .fdr-synthese-bas h3 {
-            margin: 0 0 8px;
-            font-size: 0.85rem;
-            text-transform: uppercase;
-            color: #2e7d32;
-        }
-        .fdr-puces-synthese { display: flex; flex-wrap: wrap; gap: 8px; }
-        .fdr-puce {
-            background: #ffffff;
-            border: 1px solid #c5d4c5;
-            border-radius: 6px;
-            padding: 5px 11px;
-            font-size: 0.88rem;
-        }
-        .fdr-puce-total {
-            background: #1f4e24;
-            color: #ffffff;
-            border-color: #1f4e24;
+        .fdr-grille tfoot td {
+            border-top: 2px solid #2d5a30;
+            background: #edf4ed;
             font-weight: 700;
         }
-        .fdr-pied-page {
+        .fdr-grille tfoot td.label-total {
+            text-align: right;
+            padding-right: 14px;
+            background: #ffffff;
+        }
+        .fdr-grille tfoot td.total-general {
+            background: #2d5a30;
+            color: #ffffff;
+        }
+        .fdr-pied {
             margin-top: 12px;
             display: flex;
             justify-content: space-between;
-            font-size: 0.76rem;
-            color: #6b7b6d;
-        }
-
-        /* Règles strictes d'impression PDF */
-        @page {
-            size: A4 landscape;
-            margin: 12mm;
-        }
-        @media print {
-            * {
-                -webkit-print-color-adjust: exact !important;
-                print-color-adjust: exact !important;
-            }
-            header, nav, footer, .fdr-barre-outils, .sf-toolbar {
-                display: none !important;
-            }
-            body { background: #ffffff !important; margin: 0; }
-            .fdr-conteneur { max-width: 100%; margin: 0; padding: 0; }
-            .fdr-page {
-                border: none;
-                border-radius: 0;
-                box-shadow: none;
-                padding: 0;
-                margin: 0;
-                page-break-after: always;
-                break-after: page;
-            }
-            .fdr-page:last-child {
-                page-break-after: auto;
-                break-after: auto;
-            }
-            .fdr-table thead { display: table-header-group; }
-            .fdr-table tfoot { display: table-footer-group; }
-            .fdr-table tr {
-                page-break-inside: avoid;
-                break-inside: avoid;
-            }
+            flex-wrap: wrap;
+            gap: 8px;
+            font-size: 0.78rem;
+            color: #5e6a60;
         }
     </style>
 {% endblock %}
 
 {% block body %}
-<div class="fdr-conteneur">
-    <div class="fdr-barre-outils">
-        <div class="fdr-actions">
-            <a href="{{ path('app_carte_livraison') }}" class="btn-fdr" data-turbo="false">
-                ← Retour à la carte
-            </a>
-
-            <form method="get" style="display: inline-flex; align-items: center; gap: 6px;">
-                <label for="select-tri" style="font-size: 0.85rem; font-weight: 600;">Trier les clients :</label>
-                <select id="select-tri" name="tri" onchange="this.form.submit()" class="btn-fdr">
-                    <option value="client" {{ tri == 'client' ? 'selected' : '' }}>Par nom des clients</option>
-                    <option value="produit" {{ tri == 'produit' ? 'selected' : '' }}>Par type de produits</option>
-                </select>
-            </form>
-        </div>
-
-        <div class="fdr-actions">
-            <button type="button" class="btn-fdr btn-fdr-primaire" onclick="window.print()">
-                Télécharger / Imprimer en PDF
-            </button>
-        </div>
+<div class="fdr-wrap">
+    <div class="fdr-outils">
+        <a href="{{ path('app_carte_livraison') }}" class="fdr-btn" data-turbo="false">
+            ← Retour à la carte
+        </a>
+        <a href="{{ path('app_carte_livraison_feuille_de_route_pdf') }}" class="fdr-btn fdr-btn-dl" data-turbo="false">
+            Télécharger le PDF
+        </a>
     </div>
 
     {% for tournee in tournees %}
-        {# ================================================================= #}
-        {# PAGE 1 : RÉCAPITULATIF DE DISTRIBUTION (VERSION AMÉLIORÉE)        #}
-        {# ================================================================= #}
-        <section class="fdr-page">
-            <div class="fdr-entete-page">
+        <section class="fdr-feuille">
+            <div class="fdr-entete">
                 <div>
-                    <div class="fdr-surtitre">Les Jardins de Cocagne — Feuille de route de livraison</div>
-                    <h1>Distribution {{ tournee.date_livraison }} — {{ tournee.nom }}</h1>
+                    <h1>Distribution {{ tournee.date_livraison }}</h1>
                     <div class="fdr-meta">
-                        Véhicule : <strong>{{ tournee.vehicule }}</strong> ·
-                        Chauffeur : <strong>{{ tournee.chauffeur }}</strong> ·
-                        Arrêts prévus : <strong>{{ tournee.etapes|length }} points de dépôt</strong>
+                        Les Jardins de Cocagne · {{ tournee.nom }} · Véhicule : {{ tournee.vehicule }} · Chauffeur : {{ tournee.chauffeur }}
                     </div>
                 </div>
-                <div class="fdr-encart-total-haut">
-                    <span>Total à charger</span>
-                    <strong>{{ tournee.total_general }}</strong>
+                <div class="fdr-meta-droite">
+                    <strong>{{ tournee.etapes|length }}</strong> dépôts · <strong>{{ tournee.total_general }}</strong> produits
                 </div>
             </div>
 
-            <table class="fdr-table">
+            <table class="fdr-grille">
                 <thead>
                     <tr>
-                        <th class="centre" style="width: 52px;">Ordre</th>
-                        <th class="centre" style="width: 56px;">N°</th>
-                        <th style="width: 210px;">Point de dépôt</th>
-                        <th>Adresse complète</th>
-                        <th class="centre" style="width: 62px;">Heure</th>
-                        {% for typeProduit in tournee.types_produits %}
-                            <th class="centre">{{ typeProduit }}</th>
+                        <th>Nom</th>
+                        <th class="num">N°</th>
+                        <th>Adresse</th>
+                        {% for code in tournee.colonnes_produits %}
+                            <th class="num">{{ code }}</th>
                         {% endfor %}
-                        <th class="centre" style="width: 68px;">Total</th>
-                        <th class="centre" style="width: 48px;">Fait</th>
+                        <th class="num">qte</th>
                     </tr>
                 </thead>
                 <tbody>
                     {% for etape in tournee.etapes %}
                         <tr>
-                            <td class="centre">
-                                <span class="pastille-ordre-pdf">{{ etape.ordre }}</span>
-                            </td>
-                            <td class="centre">
-                                <span class="badge-num-pdd">
-                                    {{ '%02d'|format(etape.depot.id ?? etape.ordre) }}
-                                </span>
-                            </td>
-                            <td>
-                                <strong>{{ etape.depot.nom }}</strong>
-                                {% if etape.depot.referent_tel and etape.depot.referent_tel != 'Non renseigné' %}
-                                    <div style="font-size: 0.76rem; color: #5b6d5d;">Tél. {{ etape.depot.referent_tel }}</div>
-                                {% endif %}
-                            </td>
-                            <td class="col-adresse">{{ etape.depot.adresse }}</td>
-                            <td class="centre" style="font-weight: 700; color: #2e7d32;">{{ etape.heure_estimee }}</td>
-
-                            {% for typeProduit in tournee.types_produits %}
-                                {% set qte = etape.synthese_produits[typeProduit] ?? 0 %}
-                                <td class="centre {{ qte == 0 ? 'qte-zero' : 'qte-active' }}">
-                                    {{ qte }}
-                                </td>
+                            <td class="nom">{{ etape.depot.nom }}</td>
+                            <td class="nu">{{ '%02d'|format(etape.depot.id ?? etape.ordre) }}</td>
+                            <td>{{ etape.depot.adresse }}</td>
+                            {% for code in tournee.colonnes_produits %}
+                                {% set qte = etape.colonnes[code] ?? 0 %}
+                                <td class="nb {{ qte == 0 ? 'zero' : '' }}">{{ qte }}</td>
                             {% endfor %}
-
-                            <td class="centre col-total-ligne">{{ etape.total_produits }}</td>
-                            <td class="centre"><span class="case-cocher-pdf"></span></td>
+                            <td class="qte">{{ etape.total_produits }}</td>
                         </tr>
                     {% endfor %}
                 </tbody>
                 <tfoot>
                     <tr>
-                        <td colspan="5" style="text-align: right; padding-right: 16px;">
-                            SYNTHÈSE TOTALE DE LA TOURNÉE
-                        </td>
-                        {% for typeProduit in tournee.types_produits %}
-                            {% set totalType = tournee.totaux_produits[typeProduit] ?? 0 %}
-                            <td class="centre {{ totalType == 0 ? 'qte-zero' : '' }}">{{ totalType }}</td>
+                        <td colspan="3" class="label-total">Total</td>
+                        {% for code in tournee.colonnes_produits %}
+                            {% set totalCol = tournee.totaux_colonnes[code] ?? 0 %}
+                            <td class="nb {{ totalCol == 0 ? 'zero' : '' }}">{{ totalCol }}</td>
                         {% endfor %}
-                        <td class="centre col-total-general">{{ tournee.total_general }}</td>
-                        <td></td>
+                        <td class="qte total-general">{{ tournee.total_general }}</td>
                     </tr>
                 </tfoot>
             </table>
 
-            <div class="fdr-pied-page">
-                <span>Document généré le {{ "now"|date("d/m/Y à H:i") }} — Page récapitulative</span>
-                <span>Signature départ chauffeur : ________________________</span>
+            <div class="fdr-pied">
+                <span>simp : Panier simple · fami : Panier familial · f1–f4 : Paniers fruités · oeu : Œufs · qte : Total</span>
+                <span>Signature chauffeur : ______________________</span>
             </div>
         </section>
-
-        {# ================================================================= #}
-        {# PAGES SUIVANTES : 1 PAGE PAR POINT DE DÉPÔT (SAUT DE PAGE AUTO)   #}
-        {# ================================================================= #}
-        {% for etape in tournee.etapes %}
-            <section class="fdr-page">
-                <div class="fdr-entete-page">
-                    <div>
-                        <div class="fdr-surtitre">Détail point de dépôt — Arrêt n°{{ etape.ordre }} / {{ tournee.etapes|length }}</div>
-                        <h2>{{ etape.depot.nom }} (N° {{ '%02d'|format(etape.depot.id ?? etape.ordre) }})</h2>
-                        <div class="fdr-meta">
-                            Tournée : <strong>{{ tournee.nom }}</strong> ·
-                            Distribution : <strong>{{ tournee.date_livraison }}</strong> ·
-                            Passage estimé : <strong>{{ etape.heure_estimee }}</strong>
-                        </div>
-                    </div>
-                    <div class="fdr-encart-total-haut">
-                        <span>À déposer ici</span>
-                        <strong>{{ etape.total_produits }}</strong>
-                    </div>
-                </div>
-
-                <div class="fdr-encart-depot">
-                    <div>
-                        <strong>Adresse du dépôt</strong>
-                        {{ etape.depot.adresse }}
-                    </div>
-                    <div>
-                        <strong>Nom du gérant / référent</strong>
-                        {{ etape.depot.referent_nom ?: 'Non renseigné' }}
-                    </div>
-                    <div>
-                        <strong>Téléphone du dépôt</strong>
-                        {{ etape.depot.referent_tel ?: 'Non renseigné' }}
-                    </div>
-                </div>
-
-                <table class="fdr-table">
-                    <thead>
-                        <tr>
-                            <th>Nom du client</th>
-                            <th style="width: 140px;">Téléphone</th>
-                            <th>Produit / Panier</th>
-                            <th class="centre" style="width: 75px;">Qté</th>
-                            <th class="centre" style="width: 190px;">Signature client / dépôt</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        {% for ligne in etape.livraisons %}
-                            <tr>
-                                <td><strong>{{ ligne.client_nom }}</strong></td>
-                                <td>{{ ligne.client_tel ?: '—' }}</td>
-                                <td>{{ ligne.type_produit }}</td>
-                                <td class="centre qte-active">{{ ligne.quantite }}</td>
-                                <td class="case-signature"></td>
-                            </tr>
-                        {% endfor %}
-                    </tbody>
-                </table>
-
-                <div class="fdr-synthese-bas">
-                    <h3>Synthèse des produits à livrer sur ce point de dépôt</h3>
-                    <div class="fdr-puces-synthese">
-                        {% for typeProduit, total in etape.synthese_produits %}
-                            <span class="fdr-puce">{{ typeProduit }} : <strong>{{ total }}</strong></span>
-                        {% endfor %}
-                        <span class="fdr-puce fdr-puce-total">Total dépôt : {{ etape.total_produits }}</span>
-                    </div>
-                </div>
-            </section>
-        {% endfor %}
     {% endfor %}
 </div>
 {% endblock %}
