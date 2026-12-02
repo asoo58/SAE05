@@ -736,21 +736,20 @@
 
                 {# Formulaire caché pour ouvrir/télécharger la feuille de route avec l'ordre exact #}
                 <form
-                    method="post"
-                    action="{{ path('app_carte_livraison_feuille_de_route') }}"
-                    target="_blank"
-                    data-carte-livraison-target="formFeuilleDeRoute"
-                    style="display: inline;"
+                method="post"
+                action="{{ path('app_carte_livraison_feuille_de_route') }}"
+                data-carte-livraison-target="formFeuilleDeRoute"
+                style="display: inline;"
+            >
+                <input type="hidden" name="tournee_json" data-carte-livraison-target="inputTourneeJson">
+                <button
+                    type="button"
+                    class="btn-contour btn-feuille-route"
+                    data-action="click->carte-livraison#ouvrirFeuilleDeRoute"
                 >
-                    <input type="hidden" name="tournee_json" data-carte-livraison-target="inputTourneeJson">
-                    <button
-                        type="button"
-                        class="btn-contour btn-feuille-route"
-                        data-action="click->carte-livraison#ouvrirFeuilleDeRoute"
-                    >
-                        Feuille de route (PDF / Imprimer)
-                    </button>
-                </form>
+                    Feuille de route (PDF)
+                </button>
+            </form>
             </div>
         </div>
 

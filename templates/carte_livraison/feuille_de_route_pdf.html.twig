@@ -1,0 +1,204 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <title>Feuille de route de livraison</title>
+    <style>
+        @page {
+            size: A4 landscape;
+            margin: 10mm 11mm;
+        }
+        body {
+            font-family: "DejaVu Sans", sans-serif;
+            font-size: 9pt;
+            color: #1e241f;
+            margin: 0;
+        }
+        .entete {
+            width: 100%;
+            border-collapse: collapse;
+            margin-bottom: 10px;
+            border-bottom: 2px solid #2d5a30;
+        }
+        .entete td {
+            padding-bottom: 7px;
+            vertical-align: bottom;
+        }
+        .titre {
+            font-size: 16pt;
+            font-weight: bold;
+            color: #141a15;
+            margin: 0;
+        }
+        .meta {
+            font-size: 8.2pt;
+            color: #546056;
+            margin-top: 2px;
+        }
+        .meta-droite {
+            text-align: right;
+            font-size: 8.2pt;
+            color: #546056;
+        }
+        .meta-droite strong {
+            color: #141a15;
+        }
+
+        table.grille {
+            width: 100%;
+            border-collapse: collapse;
+            border: 1.2px solid #2d5a30;
+        }
+        table.grille th,
+        table.grille td {
+            border: 1px solid #d4dcd4;
+            padding: 6px 7px;
+            vertical-align: middle;
+        }
+        table.grille.compact th,
+        table.grille.compact td {
+            padding: 4px 6px;
+            font-size: 8.2pt;
+        }
+        table.grille thead th {
+            background-color: #2d5a30;
+            color: #ffffff;
+            font-weight: bold;
+            font-size: 8.4pt;
+            border-color: #2d5a30;
+            text-align: left;
+        }
+        table.grille thead th.num {
+            text-align: center;
+        }
+        table.grille tbody tr:nth-child(even) {
+            background-color: #f6f9f6;
+        }
+        .col-nom {
+            font-weight: bold;
+            color: #141a15;
+            width: 24%;
+        }
+        .col-nu {
+            text-align: center;
+            color: #465248;
+            width: 4.5%;
+        }
+        .col-adresse {
+            color: #2c352d;
+            width: 34.5%;
+        }
+        .col-nb {
+            text-align: center;
+            width: 4.5%;
+            font-weight: bold;
+            color: #141a15;
+        }
+        .col-nb.zero {
+            color: #c2cac3;
+            font-weight: normal;
+        }
+        .col-qte {
+            text-align: center;
+            width: 5.5%;
+            font-weight: bold;
+            color: #141a15;
+            background-color: #edf4ed;
+            border-left: 1.2px solid #b8cbb9;
+        }
+        table.grille tfoot td {
+            border-top: 1.5px solid #2d5a30;
+            background-color: #edf4ed;
+            font-weight: bold;
+            color: #141a15;
+            padding-top: 7px;
+            padding-bottom: 7px;
+        }
+        table.grille tfoot td.label-total {
+            text-align: right;
+            padding-right: 12px;
+            background-color: #ffffff;
+            border-left: none;
+            border-bottom: none;
+        }
+        table.grille tfoot td.total-general {
+            background-color: #2d5a30;
+            color: #ffffff;
+        }
+
+        .pied {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 9px;
+            font-size: 7.8pt;
+            color: #5e6a60;
+        }
+        .pied td.droite {
+            text-align: right;
+        }
+    </style>
+</head>
+<body>
+{% for tournee in tournees %}
+    <table class="entete">
+        <tr>
+            <td>
+                <div class="titre">Distribution {{ tournee.date_livraison }}</div>
+                <div class="meta">
+                    Les Jardins de Cocagne · {{ tournee.nom }} · Véhicule : {{ tournee.vehicule }} · Chauffeur : {{ tournee.chauffeur }}
+                </div>
+            </td>
+            <td class="meta-droite">
+                <strong>{{ tournee.etapes|length }}</strong> dépôts · <strong>{{ tournee.total_general }}</strong> produits<br>
+                Édité le {{ "now"|date("d/m/Y") }}
+            </td>
+        </tr>
+    </table>
+
+    <table class="grille {{ tournee.etapes|length > 16 ? 'compact' : '' }}">
+        <thead>
+            <tr>
+                <th>Nom</th>
+                <th class="num">N°</th>
+                <th>Adresse</th>
+                {% for code in tournee.colonnes_produits %}
+                    <th class="num">{{ code }}</th>
+                {% endfor %}
+                <th class="num">qte</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for etape in tournee.etapes %}
+                <tr>
+                    <td class="col-nom">{{ etape.depot.nom }}</td>
+                    <td class="col-nu">{{ '%02d'|format(etape.depot.id ?? etape.ordre) }}</td>
+                    <td class="col-adresse">{{ etape.depot.adresse }}</td>
+                    {% for code in tournee.colonnes_produits %}
+                        {% set qte = etape.colonnes[code] ?? 0 %}
+                        <td class="col-nb {{ qte == 0 ? 'zero' : '' }}">{{ qte }}</td>
+                    {% endfor %}
+                    <td class="col-qte">{{ etape.total_produits }}</td>
+                </tr>
+            {% endfor %}
+        </tbody>
+        <tfoot>
+            <tr>
+                <td colspan="3" class="label-total">Total</td>
+                {% for code in tournee.colonnes_produits %}
+                    {% set totalCol = tournee.totaux_colonnes[code] ?? 0 %}
+                    <td class="col-nb {{ totalCol == 0 ? 'zero' : '' }}">{{ totalCol }}</td>
+                {% endfor %}
+                <td class="col-qte total-general">{{ tournee.total_general }}</td>
+            </tr>
+        </tfoot>
+    </table>
+
+    <table class="pied">
+        <tr>
+            <td>simp : Panier simple · fami : Panier familial · f1–f4 : Paniers fruités · oeu : Œufs · qte : Total</td>
+            <td class="droite">Signature chauffeur : ______________________</td>
+        </tr>
+    </table>
+{% endfor %}
+</body>
+</html>

@@ -1,7 +1,8 @@
 <?php
 
 namespace App\Controller;
-
+use Dompdf\Dompdf;
+use Dompdf\Options;
 use App\Repository\DepotRepository;
 use App\Repository\VehiculeRepository;
 use App\Service\FeuilleDeRouteService;
@@ -256,29 +257,92 @@ final class CarteLivraisonController extends AbstractController
         return $this->json(['ids_depots' => $idsOptimises]);
     }
 
-    #[Route('/feuille-de-route', name: 'app_carte_livraison_feuille_de_route', methods: ['POST', 'GET'])]
+   #[Route('/feuille-de-route', name: 'app_carte_livraison_feuille_de_route', methods: ['POST', 'GET'])]
     public function feuilleDeRoute(
         Request $request,
         DepotRepository $depotRepository,
         FeuilleDeRouteService $feuilleDeRouteService
     ): Response {
-        $tri = $request->query->get('tri', 'client');
+        $tri = (string) $request->query->get('tri', 'client');
+        $donneesTournee = $this->recupererDonneesTournee($request);
 
-        // On mémorise la dernière tournée en session pour permettre le changement de tri en GET
-        $session = $request->getSession();
-        if ($request->isMethod('POST')) {
-            $chargeUtile = json_decode((string) $request->request->get('tournee_json', '{}'), true);
-            if (!empty($chargeUtile)) {
-                $session->set('derniere_tournee_fdr', $chargeUtile);
-            }
-        }
-
-        $donneesTournee = $session->get('derniere_tournee_fdr');
         if (empty($donneesTournee) || empty($donneesTournee['arrets'])) {
             return $this->redirectToRoute('app_carte_livraison');
         }
 
+        $donneesPreparees = $this->construireDonneesFeuilleDeRoute(
+            $donneesTournee,
+            $tri,
+            $depotRepository,
+            $feuilleDeRouteService
+        );
+
+        return $this->render('carte_livraison/feuille_de_route.html.twig', $donneesPreparees);
+    }
+
+    #[Route('/feuille-de-route/telecharger', name: 'app_carte_livraison_feuille_de_route_pdf', methods: ['POST', 'GET'])]
+    public function telechargerFeuilleDeRoutePdf(
+        Request $request,
+        DepotRepository $depotRepository,
+        FeuilleDeRouteService $feuilleDeRouteService
+    ): Response {
+        $tri = (string) $request->query->get('tri', 'client');
+        $donneesTournee = $this->recupererDonneesTournee($request);
+
+        if (empty($donneesTournee) || empty($donneesTournee['arrets'])) {
+            return $this->redirectToRoute('app_carte_livraison');
+        }
+
+        $donneesPreparees = $this->construireDonneesFeuilleDeRoute(
+            $donneesTournee,
+            $tri,
+            $depotRepository,
+            $feuilleDeRouteService
+        );
+
+        $html = $this->renderView('carte_livraison/feuille_de_route_pdf.html.twig', $donneesPreparees);
+
+        $options = new Options();
+        $options->set('defaultFont', 'DejaVu Sans');
+        $options->set('isHtml5ParserEnabled', true);
+
+        $dompdf = new Dompdf($options);
+        $dompdf->loadHtml($html);
+        $dompdf->setPaper('A4', 'landscape');
+        $dompdf->render();
+
+        $codeNettoye = preg_replace('/[^A-Za-z0-9_-]/', '-', (string) ($donneesTournee['code'] ?? 'tournee'));
+        $nomFichier = sprintf('feuille-de-route-%s.pdf', strtolower((string) $codeNettoye));
+
+        return new Response($dompdf->output(), Response::HTTP_OK, [
+            'Content-Type' => 'application/pdf',
+            'Content-Disposition' => sprintf('attachment; filename="%s"', $nomFichier),
+        ]);
+    }
+
+    private function recupererDonneesTournee(Request $request): ?array
+    {
+        $session = $request->getSession();
+        if ($request->isMethod('POST')) {
+            $chargeUtile = json_decode((string) $request->request->get('tournee_json', '{}'), true);
+            if (is_array($chargeUtile) && !empty($chargeUtile)) {
+                $session->set('derniere_tournee_fdr', $chargeUtile);
+            }
+        }
+
+        $donnees = $session->get('derniere_tournee_fdr');
+
+        return is_array($donnees) ? $donnees : null;
+    }
+
+    private function construireDonneesFeuilleDeRoute(
+        array $donneesTournee,
+        string $tri,
+        DepotRepository $depotRepository,
+        FeuilleDeRouteService $feuilleDeRouteService
+    ): array {
         $etapes = [];
+
         foreach ($donneesTournee['arrets'] as $arret) {
             $depot = $depotRepository->find((int) $arret['id']);
             if (!$depot) {
@@ -286,20 +350,20 @@ final class CarteLivraisonController extends AbstractController
             }
 
             $nbPaniers = max(1, (int) ($arret['nb_paniers'] ?? 1));
-
-            // Lignes prêtes à être reliées aux vrais PanierLivraison / Adherent en base
             $livraisons = [];
+
             for ($k = 1; $k <= $nbPaniers; $k++) {
                 $livraisons[] = [
                     'client_nom' => sprintf('Adhérent #%02d (%s)', $k, $depot->getVille()),
                     'client_tel' => '06 -- -- -- --',
-                    'type_produit' => ($k % 3 === 0) ? 'Grand panier légumes bio' : 'Panier légumes bio',
+                    'type_produit' => ($k % 3 === 0) ? 'Panier familial' : 'Panier simple',
                     'quantite' => 1,
                 ];
             }
 
             $etapes[] = [
                 'depot' => [
+                    'id' => $depot->getId(),
                     'nom' => $depot->getNom(),
                     'adresse' => trim(sprintf('%s, %s %s', $depot->getAdresse(), $depot->getCodePostal(), $depot->getVille())),
                     'referent_nom' => $depot->getReferentNom(),
@@ -310,7 +374,7 @@ final class CarteLivraisonController extends AbstractController
             ];
         }
 
-        $donneesPreparees = $feuilleDeRouteService->preparerDonnees([
+        return $feuilleDeRouteService->preparerDonnees([
             [
                 'id' => 0,
                 'nom' => sprintf('%s (%s)', $donneesTournee['nom'] ?? 'Tournée', $donneesTournee['code'] ?? 'T-01'),
@@ -321,7 +385,5 @@ final class CarteLivraisonController extends AbstractController
                 'etapes' => $etapes,
             ],
         ], $tri);
-
-        return $this->render('carte_livraison/feuille_de_route.html.twig', $donneesPreparees);
     }
 }

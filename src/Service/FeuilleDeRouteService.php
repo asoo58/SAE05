@@ -4,8 +4,10 @@ namespace App\Service;
 
 class FeuilleDeRouteService
 {
+    public const COLONNES_PRODUITS = ['simp', 'fami', 'f1', 'f2', 'f3', 'f4', 'oeu'];
+
     /**
-     * Prépare les données de la feuille de route (tri, synthèses par dépôt et totaux de tournée).
+     * Prépare les données de la feuille de route (1 page récapitulative par tournée).
      *
      * @param array  $tourneesBrutes Liste des tournées avec leurs étapes ordonnées et leurs livraisons
      * @param string $tri            'client' ou 'produit'
@@ -16,60 +18,33 @@ class FeuilleDeRouteService
         $tourneesPreparees = [];
 
         foreach ($tourneesBrutes as $tournee) {
-            $typesProduits = [];
-            $totauxTournee = [];
+            $totauxColonnes = array_fill_keys(self::COLONNES_PRODUITS, 0);
             $totalGeneralTournee = 0;
             $etapesPreparees = [];
 
             foreach ($tournee['etapes'] ?? [] as $index => $etape) {
                 $livraisons = $etape['livraisons'] ?? [];
-
-                // Tri des livraisons selon le choix de la structure
-                usort($livraisons, function (array $a, array $b) use ($triValide): int {
-                    if ($triValide === 'produit') {
-                        $comparaison = strcasecmp($a['type_produit'] ?? '', $b['type_produit'] ?? '');
-                        return $comparaison !== 0
-                            ? $comparaison
-                            : strcasecmp($a['client_nom'] ?? '', $b['client_nom'] ?? '');
-                    }
-
-                    $comparaison = strcasecmp($a['client_nom'] ?? '', $b['client_nom'] ?? '');
-                    return $comparaison !== 0
-                        ? $comparaison
-                        : strcasecmp($a['type_produit'] ?? '', $b['type_produit'] ?? '');
-                });
-
-                // Synthèse des quantités par type de produit pour ce point de dépôt
-                $syntheseDepot = [];
+                $colonnesDepot = array_fill_keys(self::COLONNES_PRODUITS, 0);
                 $totalDepot = 0;
 
                 foreach ($livraisons as $ligne) {
-                    $type = $ligne['type_produit'] ?? 'Panier';
+                    $code = $this->resoudreCodeColonne((string) ($ligne['type_produit'] ?? ''));
                     $quantite = (int) ($ligne['quantite'] ?? 1);
 
-                    $typesProduits[$type] = true;
-                    $syntheseDepot[$type] = ($syntheseDepot[$type] ?? 0) + $quantite;
-                    $totauxTournee[$type] = ($totauxTournee[$type] ?? 0) + $quantite;
-
+                    $colonnesDepot[$code] += $quantite;
+                    $totauxColonnes[$code] += $quantite;
                     $totalDepot += $quantite;
                     $totalGeneralTournee += $quantite;
                 }
-
-                ksort($syntheseDepot);
 
                 $etapesPreparees[] = [
                     'ordre' => $index + 1,
                     'depot' => $etape['depot'] ?? [],
                     'heure_estimee' => $etape['heure_estimee'] ?? '--:--',
-                    'livraisons' => $livraisons,
-                    'synthese_produits' => $syntheseDepot,
+                    'colonnes' => $colonnesDepot,
                     'total_produits' => $totalDepot,
                 ];
             }
-
-            $listeTypesProduits = array_keys($typesProduits);
-            sort($listeTypesProduits);
-            ksort($totauxTournee);
 
             $tourneesPreparees[] = [
                 'id' => $tournee['id'] ?? 0,
@@ -78,9 +53,9 @@ class FeuilleDeRouteService
                 'vehicule' => $tournee['vehicule'] ?? 'Non affecté',
                 'chauffeur' => $tournee['chauffeur'] ?? 'Non affecté',
                 'est_livree' => (bool) ($tournee['est_livree'] ?? false),
-                'types_produits' => $listeTypesProduits,
+                'colonnes_produits' => self::COLONNES_PRODUITS,
                 'etapes' => $etapesPreparees,
-                'totaux_produits' => $totauxTournee,
+                'totaux_colonnes' => $totauxColonnes,
                 'total_general' => $totalGeneralTournee,
             ];
         }
@@ -89,5 +64,20 @@ class FeuilleDeRouteService
             'tri' => $triValide,
             'tournees' => $tourneesPreparees,
         ];
+    }
+
+    private function resoudreCodeColonne(string $libelleProduit): string
+    {
+        $nom = mb_strtolower($libelleProduit, 'UTF-8');
+
+        return match (true) {
+            str_contains($nom, 'famil') || str_contains($nom, 'grand') => 'fami',
+            str_contains($nom, 'œuf') || str_contains($nom, 'oeuf') => 'oeu',
+            str_contains($nom, 'fruit') && (str_contains($nom, '4') || str_contains($nom, 'entreprise')) => 'f4',
+            str_contains($nom, 'fruit') && str_contains($nom, '3') => 'f3',
+            str_contains($nom, 'fruit') && str_contains($nom, '2') => 'f2',
+            str_contains($nom, 'fruit') => 'f1',
+            default => 'simp',
+        };
     }
 }
