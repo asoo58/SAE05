@@ -10,8 +10,11 @@ use App\Entity\CalendrierJour;
 use App\Entity\Chauffeur;
 use App\Entity\Depot;
 use App\Entity\Employe;
+use App\Entity\EtapeTournee;
 use App\Entity\Groupe;
 use App\Entity\Ingredient;
+use App\Entity\LivraisonTournee;
+use App\Entity\PanierLivraison;
 use App\Entity\Produit;
 use App\Entity\Recette;
 use App\Entity\Reglement;
@@ -111,6 +114,8 @@ class AppFixtures extends Fixture
         $employe = new Employe();
         $employe->setUtilisateur($userEmploye);
         $employe->setPoste('Préparateur de commandes');
+        $employe->setMatricule('EMP-001');
+        $employe->setDateEmbauche(new \DateTimeImmutable('2022-03-14'));
         $employe->setActif(true);
         $manager->persist($employe);
 
