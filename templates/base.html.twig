@@ -37,25 +37,16 @@
     </div>
 
     {# --- Navigation principale --- #}
+    {% set route_actuelle = app.current_route %}
     <nav class="navigation-principale">
-        <a href="{{ path('app_home') }}"
-           class="nav-lien {{ route_actuelle == 'app_home' ? 'actif' : '' }}">
-            Accueil
-        </a>
-        <a href="/carte-livraison"
-           data-turbo="false"
-           class="nav-lien {{ route_actuelle starts with 'app_carte_livraison' ? 'actif' : '' }}">
-            Dépôts &amp; Tournées
-        </a>
+        <a href="{{ path('app_home') }}" class="nav-lien {{ route_actuelle == 'app_home' ? 'actif' : '' }}">Accueil</a>
+        <a href="{{ path('app_carte_livraison') }}"data-turbo="false" class="nav-lien {{ route_actuelle starts with 'app_carte_livraison' ? 'actif' : '' }}"> Carte</a>
         <a href="#recettes" class="nav-lien">Recettes</a>
-        <a href="{{ path('app_contact') }}"
-           class="nav-lien {{ route_actuelle == 'app_contact' ? 'actif' : '' }}">
-            Contact
-        </a>
-        <a href="{{ path('app_api_page') }}" class="nav-lien">API</a>
-
+        <a href="{{ path('app_api_page') }}" class="nav-lien {{ route_actuelle == 'app_api_page' ? 'actif' : '' }}">API</a>
     </nav>
-</header>
+
+   
+</header>    
 {% endblock %}
 
 {# Messages Flash dans un container propre #}
@@ -145,8 +136,12 @@
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js" crossorigin="anonymous"></script>
 
 {% block javascripts %}
+    {{ encore_entry_script_tags('app') }}
     {{ importmap('app') }}
+
 {% endblock %}
+
+
 
 </body>
 </html>
