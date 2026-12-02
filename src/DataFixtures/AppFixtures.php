@@ -226,11 +226,12 @@ class AppFixtures extends Fixture
         }
 
         // Chauffeurs
-        foreach (['123456789ABC', '987654321DEF', '456789123GHI'] as $permis) {
-            $chauffeur = new Chauffeur();
-            $chauffeur->setNumeroPermis($permis);
-            $manager->persist($chauffeur);
-        }
+        $chauffeur = new Chauffeur();
+        $chauffeur->setNom('Dubois');
+        $chauffeur->setPrenom('Marc');
+        $chauffeur->setNumeroPermis('123456789ABC');
+        $chauffeur->setEmploye($employe);
+        $manager->persist($chauffeur);
 
         // ==========================================
         // 6. POINTS DE DÉPÔTS (15 PDD réels dans les Vosges)

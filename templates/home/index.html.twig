@@ -19,14 +19,28 @@
 
     {# --- Accès rapides aux modules clés (Sujets B & C + Contact) --- #}
     <section class="modules-accueil">
-        {# Sujet B : Dépôts & Tournées #}
+        {# Organisation des tournées #}
+        <div id="tournees" class="carte-module">
+            <div class="image-module">
+                <img src="{{ asset('images/tournee_livraison.jpg') }}" alt="Organisation des tournées de livraison">
+                <a href="/carte-livraison" data-turbo="false" class="pastille-module">Logistique &amp; Flotte</a>
+            </div>
+            <div class="contenu-module">
+                <h3>Organisation des tournées</h3>
+                <p>Planifiez vos livraisons selon le nombre de paniers, la capacité des dépôts et celle des camionnettes, puis optimisez vos trajets.</p>
+                <a href="/carte-livraison" data-turbo="false" class="btn-module">Organiser une tournée</a>
+            </div>
+        </div>
+
+
+        {# Sujet B : Carte #}
         <div id="depots" class="carte-module">
             <div class="image-module">
                 <img src="https://images.unsplash.com/photo-1526778548025-fa2f459cd5c1?auto=format&fit=crop&w=500&q=80" alt="Carte des dépôts">
                 <span class="pastille-module">Sujet Tournées</span>
             </div>
             <div class="contenu-module">
-                <h3>Points de Dépôt & Tournées</h3>
+                <h3>Carte Livraison</h3>
                 <p>Repérez sur la carte les lieux où récupérer vos paniers (boulangeries, entreprises, serres) et suivez nos circuits de livraison.</p>
                 <a href="#" class="btn-module">Voir la carte</a>
             </div>
@@ -45,18 +59,7 @@
             </div>
         </div>
 
-        {# Contact direct #}
-        <div id="contact" class="carte-module">
-            <div class="image-module">
-                <img src="{{ asset('images/contact.png') }}" alt="Équipe maraîchère">
-                <a href="{{ path('app_contact') }}" class="pastille-module">Nous rencontrer</a>
-            </div>
-            <div class="contenu-module">
-                <h3>Contact & Visite</h3>
-                <p>Une question sur les adhésions ou envie de découvrir nos serres à Thaon-les-Vosges ? Échangez avec notre équipe.</p>
-                <a href="{{ path('app_contact') }}" class="btn-module">Nous contacter</a>
-            </div>
-        </div>
+        
 
 
     </section>

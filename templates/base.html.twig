@@ -38,9 +38,8 @@
     {% set route_actuelle = app.current_route %}
     <nav class="navigation-principale">
         <a href="{{ path('app_home') }}" class="nav-lien {{ route_actuelle == 'app_home' ? 'actif' : '' }}">Accueil</a>
-        <a href="{{ path('app_carte_livraison') }}"data-turbo="false" class="nav-lien {{ route_actuelle starts with 'app_carte_livraison' ? 'actif' : '' }}"> Dépôts & Tournées</a>
+        <a href="{{ path('app_carte_livraison') }}"data-turbo="false" class="nav-lien {{ route_actuelle starts with 'app_carte_livraison' ? 'actif' : '' }}"> Carte</a>
         <a href="#recettes" class="nav-lien">Recettes</a>
-        <a href="{{path('app_contact')}}"class="nav-lien {{ route_actuelle == 'app_home' ? 'actif' : '' }}">Contact</a>
         <a href="{{ path('app_api_page') }}" class="nav-lien {{ route_actuelle == 'app_api_page' ? 'actif' : '' }}">API</a>
     </nav>
 
