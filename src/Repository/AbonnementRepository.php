@@ -16,6 +16,30 @@ class AbonnementRepository extends ServiceEntityRepository
         parent::__construct($registry, Abonnement::class);
     }
 
+    /** @return array<int, int> Nombre d'abonnements actifs par identifiant de dépôt. */
+    public function compterActifsParDepot(\DateTimeInterface $date): array
+    {
+        $lignes = $this->createQueryBuilder('a')
+            ->select('IDENTITY(a.depot) AS depot_id')
+            ->addSelect('COUNT(a.id) AS abonnements_actifs')
+            ->andWhere('a.depot IS NOT NULL')
+            ->andWhere('a.statut = :statut')
+            ->andWhere('a.date_debut <= :date')
+            ->andWhere('a.date_fin >= :date')
+            ->setParameter('statut', 'actif')
+            ->setParameter('date', $date->format('Y-m-d'))
+            ->groupBy('depot_id')
+            ->getQuery()
+            ->getArrayResult();
+
+        $comptesParDepot = [];
+        foreach ($lignes as $ligne) {
+            $comptesParDepot[(int) $ligne['depot_id']] = (int) $ligne['abonnements_actifs'];
+        }
+
+        return $comptesParDepot;
+    }
+
 //    /**
 //     * @return Abonnement[] Returns an array of Abonnement objects
 //     */

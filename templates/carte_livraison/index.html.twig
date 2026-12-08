@@ -4,7 +4,6 @@
 
 {% block stylesheets %}
     {{ parent() }}
-    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
     <style>
         .page-tournee {
             background: #f5f7f6;
@@ -14,6 +13,99 @@
             color: #1f2e21;
         }
         .est-cache { display: none !important; }
+
+        /* Onglets de la page */
+        .barre-onglets {
+            display: flex;
+            gap: 6px;
+            margin-bottom: 18px;
+            border-bottom: 1px solid #dfe7df;
+        }
+        .onglet {
+            padding: 10px 18px;
+            border: none;
+            background: transparent;
+            font-size: 0.92rem;
+            font-weight: 700;
+            color: #5c6e5e;
+            cursor: pointer;
+            border-bottom: 3px solid transparent;
+            margin-bottom: -1px;
+        }
+        .onglet:hover { color: #1f2e21; }
+        .onglet.actif {
+            color: #2e7d32;
+            border-bottom-color: #2e7d32;
+        }
+        .liste-tournees {
+            list-style: none;
+            margin: 0;
+            padding: 0;
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+        .element-tournee {
+            border: 1px solid #e2e8e2;
+            border-radius: 10px;
+            overflow: hidden;
+            background: #ffffff;
+        }
+        .element-tournee summary {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            padding: 12px 14px;
+            cursor: pointer;
+            list-style: none;
+        }
+        .element-tournee summary::-webkit-details-marker { display: none; }
+        .element-tournee summary:hover { background: #f7faf7; }
+        .pastille-tournee {
+            width: 12px;
+            height: 12px;
+            border-radius: 50%;
+            flex-shrink: 0;
+            border: 1px solid rgba(0, 0, 0, 0.15);
+        }
+        .tournee-infos {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            gap: 2px;
+            min-width: 0;
+        }
+        .tournee-nom { font-weight: 700; color: #1f2e21; }
+        .tournee-detail { font-size: 0.8rem; color: #687a6a; }
+        .tournee-chevron {
+            color: #687a6a;
+            font-size: 0.8rem;
+            transition: transform 0.15s ease;
+        }
+        details[open] .tournee-chevron { transform: rotate(180deg); }
+        .tournee-arrets {
+            margin: 0;
+            padding: 0 18px 14px 40px;
+            color: #3d4e3f;
+            font-size: 0.86rem;
+            display: flex;
+            flex-direction: column;
+            gap: 4px;
+        }
+        .lien-voir-carte {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            margin-top: 16px;
+            padding: 11px 16px;
+            border-radius: 8px;
+            background: #2e7d32;
+            color: #ffffff;
+            font-size: 0.9rem;
+            font-weight: 700;
+            text-decoration: none;
+        }
+        .lien-voir-carte:hover { background: #236426; }
 
         /* En-tête de page */
         .barre-titre {
@@ -368,10 +460,17 @@
             border-color: #2e7d32;
         }
         .carte-arret-visu.arret-draggable { cursor: grab; }
-        .carte-arret-visu.en-deplacement { opacity: 0.45; border-style: dashed; }
+        .carte-arret-visu.arret-draggable:active { cursor: grabbing; }
+        .carte-arret-visu.en-deplacement {
+            opacity: 0.25;
+            transform: scale(0.98);
+            border: 2px dashed #2e7d32;
+            background: #eaf7ec;
+        }
         .carte-arret-visu.survol-depot {
             border-color: #2e7d32;
-            box-shadow: 0 0 0 2px rgba(46, 125, 50, 0.22);
+            background: #f0faf1;
+            box-shadow: 0 0 0 3px rgba(46, 125, 50, 0.28);
         }
         .col-ordre {
             display: flex;
@@ -524,7 +623,30 @@
     data-carte-livraison-depart-value="{{ depart|json_encode|e('html_attr') }}"
     data-carte-livraison-url-calcul-value="{{ path('app_carte_livraison_calculer') }}"
     data-carte-livraison-url-optimiser-value="{{ path('app_carte_livraison_optimiser') }}"
+    data-carte-livraison-url-enregistrer-value="{{ path('app_carte_livraison_enregistrer') }}"
 >
+    {# ===================================================================== #}
+    {# ONGLETS : CRÉATION / TOURNÉES ENREGISTRÉES                            #}
+    {# ===================================================================== #}
+    <div class="barre-onglets" data-carte-livraison-target="barreOnglets">
+        <button
+            type="button"
+            class="onglet actif"
+            data-carte-livraison-target="ongletCreation"
+            data-action="click->carte-livraison#afficherOngletCreation"
+        >
+            Créer une tournée
+        </button>
+        <button
+            type="button"
+            class="onglet"
+            data-carte-livraison-target="ongletListe"
+            data-action="click->carte-livraison#afficherOngletListe"
+        >
+            Tournées enregistrées ({{ tournees|length }})
+        </button>
+    </div>
+
     {# ===================================================================== #}
     {# ÉTAPE 1 : PLANIFICATION & SÉLECTION DES POINTS DE DÉPÔTS              #}
     {# ===================================================================== #}
@@ -658,18 +780,27 @@
                             </thead>
                             <tbody>
                                 {% for depot in depots %}
-                                    <tr data-id-depot="{{ depot.id }}">
+                                    <tr data-id-depot="{{ depot.id }}" class="{{ depot.id == depot_preselectionne ? 'ligne-selectionnee' : '' }}">
                                         <td>
                                             <input
                                                 type="checkbox"
                                                 class="checkbox-pdd"
                                                 data-id-depot="{{ depot.id }}"
                                                 data-action="change->carte-livraison#basculerDepot"
+                                                {{ depot.id == depot_preselectionne ? 'checked' : '' }}
                                             >
                                         </td>
                                         <td>
                                             <div class="pdd-nom">{{ depot.nom }}</div>
-                                            <div class="pdd-ville">{{ depot.ville }} (Max : {{ depot.capacite_max }} paniers)</div>
+                                            <div class="pdd-ville">{{ depot.ville }} · Capacité : {{ depot.capacite_max }} paniers</div>
+                                            <div class="pdd-ville">
+                                                {{ depot.abonnements_actifs }} abonnement{{ depot.abonnements_actifs > 1 ? 's' : '' }} actif{{ depot.abonnements_actifs > 1 ? 's' : '' }} ·
+                                                {% if depot.places_disponibles > 0 %}
+                                                    {{ depot.places_disponibles }} place{{ depot.places_disponibles > 1 ? 's' : '' }} disponible{{ depot.places_disponibles > 1 ? 's' : '' }}
+                                                {% else %}
+                                                    <strong>Complet</strong>
+                                                {% endif %}
+                                            </div>
                                         </td>
                                         <td>
                                             <span class="badge-cat badge-{{ depot.categorie_type }}">
@@ -695,6 +826,65 @@
                         </table>
                     </div>
                 </div>
+            </div>
+        </div>
+    </section>
+
+    {# ===================================================================== #}
+    {# ONGLET : LISTE DES TOURNÉES ENREGISTRÉES                              #}
+    {# ===================================================================== #}
+    <section class="est-cache" data-carte-livraison-target="vueListe">
+        <div class="barre-titre">
+            <div class="titre-gauche">
+                <a href="{{ path('app_home') }}" class="btn-retour-rond" title="Retour à l'accueil">←</a>
+                <h1 class="titre-principal">Tournées enregistrées</h1>
+            </div>
+        </div>
+
+        <div class="carte-blanche">
+            <div class="carte-entete">
+                <h2>Mes tournées</h2>
+                <span class="badge-compteur-noir">{{ tournees|length }} tournée(s)</span>
+            </div>
+            <div class="carte-corps">
+                {% if tournees is empty %}
+                    <p class="texte-aide">
+                        Aucune tournée enregistrée pour le moment. Crée ta première tournée depuis l'onglet « Créer une tournée ».
+                    </p>
+                {% else %}
+                    <ul class="liste-tournees">
+                        {% for tournee in tournees %}
+                            <li class="element-tournee">
+                                <details>
+                                    <summary>
+                                        <span class="pastille-tournee" style="background: {{ tournee.couleur }};"></span>
+                                        <span class="tournee-infos">
+                                            <span class="tournee-nom">{{ tournee.nom }}</span>
+                                            <span class="tournee-detail">
+                                                {{ tournee.code }}
+                                                {% if tournee.jour_livraison %}· {{ tournee.jour_livraison }}{% endif %}
+                                                · {{ tournee.arrets|length }} arrêt{{ tournee.arrets|length > 1 ? 's' : '' }}
+                                            </span>
+                                        </span>
+                                        <span class="tournee-chevron">▾</span>
+                                    </summary>
+                                    <ol class="tournee-arrets">
+                                        {% for arret in tournee.arrets %}
+                                            <li>
+                                                {{ arret.nom }}
+                                                {% if arret.heure %}— {{ arret.heure }}{% endif %}
+                                            </li>
+                                        {% endfor %}
+                                    </ol>
+                                </details>
+                            </li>
+                        {% endfor %}
+                    </ul>
+                {% endif %}
+
+                <a href="{{ path('app_carte_livraison_carte') }}" class="lien-voir-carte">
+                    Voir les tournées sur la carte
+                </a>
             </div>
         </div>
     </section>
@@ -830,7 +1020,4 @@
 </div>
 {% endblock %}
 
-{% block javascripts %}
-    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
-    {{ parent() }}
-{% endblock %}
+{% block javascripts %}{{ parent() }}{% endblock %}
