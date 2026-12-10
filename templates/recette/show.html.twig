@@ -1,0 +1,539 @@
+{% extends 'base.html.twig' %}
+
+{% block title %}{{ recette.titre }} — Recettes Cocagne{% endblock %}
+
+{% block stylesheets %}
+    {{ parent() }}
+    <style>
+        .fiche-wrap {
+            max-width: 1020px;
+            margin: 28px auto 56px;
+            padding: 0 20px;
+            font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+            color: #1f2620;
+        }
+        .fiche-barre {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 10px;
+            margin-bottom: 18px;
+        }
+        .btn-simple {
+            padding: 8px 14px;
+            border-radius: 6px;
+            font-size: 0.86rem;
+            font-weight: 600;
+            text-decoration: none;
+            border: 1px solid #c5cec6;
+            background: #ffffff;
+            color: #222d23;
+            cursor: pointer;
+        }
+        .btn-simple:hover { background: #f2f5f2; color: #162017; }
+        .btn-danger-simple { color: #9e2a2b; border-color: #e2b9b9; }
+        .btn-danger-simple:hover { background: #fdf3f3; }
+
+        .fiche-carte {
+            background: #ffffff;
+            border: 1px solid #d8e0d8;
+            border-radius: 10px;
+            overflow: hidden;
+            margin-bottom: 26px;
+        }
+
+        /* En-tête photo + résumé */
+        .fiche-hero {
+            display: grid;
+            grid-template-columns: 360px 1fr;
+            border-bottom: 1px solid #e4eae4;
+        }
+        .fiche-hero-photo {
+            background: #eef3ee;
+            min-height: 240px;
+            max-height: 310px;
+            overflow: hidden;
+        }
+        .fiche-hero-photo img {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            display: block;
+        }
+        .fiche-hero-infos {
+            padding: 24px 28px;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+        }
+        .fiche-surtitre {
+            font-size: 0.8rem;
+            font-weight: 600;
+            color: #2e5c31;
+            margin-bottom: 6px;
+        }
+        .fiche-hero-infos h1 {
+            margin: 0 0 10px;
+            font-size: 1.65rem;
+            font-weight: 700;
+            color: #1c3b1e;
+        }
+        .fiche-desc {
+            margin: 0 0 16px;
+            font-size: 0.92rem;
+            line-height: 1.55;
+            color: #445045;
+        }
+        .fiche-chips {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+            margin-bottom: 14px;
+        }
+        .fiche-chip {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            padding: 5px 11px;
+            border-radius: 6px;
+            background: #f5f8f5;
+            border: 1px solid #dce5dc;
+            font-size: 0.82rem;
+            color: #2b382c;
+        }
+        .fiche-paniers {
+            font-size: 0.84rem;
+            color: #4f5c50;
+        }
+        .fiche-paniers a {
+            display: inline-block;
+            margin: 3px 4px 0 0;
+            padding: 2px 9px;
+            border-radius: 4px;
+            background: #f7f4ec;
+            border: 1px solid #e4dcc6;
+            color: #5c4a1d;
+            text-decoration: none;
+            font-weight: 600;
+            font-size: 0.78rem;
+        }
+        .fiche-paniers a:hover { background: #efe8d5; }
+
+        /* Corps 2 colonnes : checklist ingrédients + étapes visuelles */
+        .fiche-corps {
+            display: grid;
+            grid-template-columns: 310px 1fr;
+            gap: 28px;
+            padding: 26px 28px 30px;
+        }
+
+        /* Checklist ingrédients */
+        .bloc-checklist {
+            background: #f8faf8;
+            border: 1px solid #dfe6df;
+            border-radius: 8px;
+            padding: 18px 20px;
+            align-self: start;
+        }
+        .checklist-entete {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 12px;
+            padding-bottom: 10px;
+            border-bottom: 1px solid #e2e9e2;
+        }
+        .checklist-entete h2 {
+            margin: 0;
+            font-size: 1rem;
+            font-weight: 700;
+            color: #1c3b1e;
+        }
+        .checklist-compteur {
+            font-size: 0.76rem;
+            font-weight: 600;
+            color: #2e5c31;
+            background: #e9f2ea;
+            padding: 2px 8px;
+            border-radius: 999px;
+        }
+        .liste-checklist {
+            list-style: none;
+            padding: 0;
+            margin: 0;
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+        }
+        .item-ingredient label {
+            display: flex;
+            align-items: flex-start;
+            gap: 10px;
+            padding: 7px 8px;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 0.9rem;
+            transition: background-color 0.15s ease;
+        }
+        .item-ingredient label:hover {
+            background: #eef4ee;
+        }
+        .item-ingredient input[type="checkbox"] {
+            margin-top: 3px;
+            width: 16px;
+            height: 16px;
+            accent-color: #2e5c31;
+            cursor: pointer;
+            flex-shrink: 0;
+        }
+        .item-ingredient.coche .ing-texte {
+            text-decoration: line-through;
+            color: #8b968c;
+        }
+        .ing-qte {
+            color: #556156;
+            font-size: 0.85rem;
+        }
+        .checklist-reset {
+            margin-top: 10px;
+            padding: 0;
+            border: none;
+            background: none;
+            color: #556156;
+            font-size: 0.78rem;
+            text-decoration: underline;
+            cursor: pointer;
+        }
+
+        /* Étapes de préparation visuelles */
+        .bloc-etapes h2 {
+            margin: 0 0 14px;
+            font-size: 1.05rem;
+            font-weight: 700;
+            color: #1c3b1e;
+        }
+        .liste-etapes {
+            list-style: none;
+            margin: 0;
+            padding: 0;
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+        }
+        .carte-etape {
+            display: flex;
+            align-items: flex-start;
+            gap: 14px;
+            padding: 14px 16px;
+            border: 1px solid #dfe6df;
+            border-radius: 8px;
+            background: #ffffff;
+            cursor: pointer;
+            transition: border-color 0.15s ease, background-color 0.15s ease;
+        }
+        .carte-etape:hover {
+            border-color: #b7cbb8;
+            background: #fafcfa;
+        }
+        .carte-etape.terminee {
+            background: #f4f8f4;
+            border-color: #bfd4c0;
+        }
+        .carte-etape.terminee .etape-texte {
+            color: #7c897d;
+            text-decoration: line-through;
+        }
+        .etape-numero {
+            width: 30px;
+            height: 30px;
+            border-radius: 50%;
+            background: #2e5c31;
+            color: #ffffff;
+            font-size: 0.86rem;
+            font-weight: 700;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            flex-shrink: 0;
+        }
+        .carte-etape.terminee .etape-numero {
+            background: #7ea381;
+        }
+        .etape-contenu {
+            flex: 1;
+        }
+        .etape-label {
+            font-size: 0.74rem;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 0.04em;
+            color: #5b685c;
+            margin-bottom: 3px;
+        }
+        .etape-texte {
+            margin: 0;
+            font-size: 0.94rem;
+            line-height: 1.55;
+            color: #242d25;
+        }
+
+        /* Recettes similaires */
+        .similaires-grille {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 14px;
+        }
+        .similaire-carte {
+            background: #ffffff;
+            border: 1px solid #d8e0d8;
+            border-radius: 8px;
+            overflow: hidden;
+            text-decoration: none;
+            color: inherit;
+            display: flex;
+            flex-direction: column;
+        }
+        .similaire-carte:hover { border-color: #2e5c31; }
+        .similaire-photo {
+            width: 100%;
+            height: 105px;
+            object-fit: cover;
+            display: block;
+            background: #eef3ee;
+        }
+        .similaire-corps { padding: 11px 13px; }
+        .similaire-corps strong { display: block; font-size: 0.9rem; color: #1c3b1e; margin-bottom: 4px; }
+        .similaire-corps span { font-size: 0.77rem; color: #5b685c; }
+
+        @media (max-width: 820px) {
+            .fiche-hero, .fiche-corps { grid-template-columns: 1fr; }
+            .similaires-grille { grid-template-columns: repeat(2, 1fr); }
+        }
+
+        .btn-portion {
+        width: 24px;
+        height: 24px;
+        border: 1px solid #c5cec6;
+        border-radius: 4px;
+        background: #ffffff;
+        color: #1c3b1e;
+        font-weight: 700;
+        line-height: 1;
+        cursor: pointer;
+    }
+    .btn-portion:hover { background: #e8f1e9; }
+    </style>
+{% endblock %}
+
+{% block body %}
+{% set libelles_saisons = {
+    'printemps': 'Printemps',
+    'ete': 'Été',
+    'automne': 'Automne',
+    'hiver': 'Hiver',
+    'toutes': 'Toutes saisons'
+} %}
+{% set src_photo = recette.photoUrl
+    ? (recette.photoUrl starts with 'http' ? recette.photoUrl : asset(recette.photoUrl))
+    : asset('images/recette.png') %}
+
+<div class="fiche-wrap">
+    <div class="fiche-barre">
+        <a href="{{ path('app_recettes_index') }}" class="btn-simple">← Toutes les recettes</a>
+        <div style="display: flex; gap: 8px;">
+            <a href="{{ path('app_recettes_edit', { id: recette.id }) }}" class="btn-simple">Modifier</a>
+            <form method="post"
+                  action="{{ path('app_recettes_delete', { id: recette.id }) }}"
+                  onsubmit="return confirm('Supprimer cette recette ?');"
+                  style="margin: 0;">
+                <input type="hidden" name="_token" value="{{ csrf_token('supprimer_recette_' ~ recette.id) }}">
+                <button type="submit" class="btn-simple btn-danger-simple">Supprimer</button>
+            </form>
+        </div>
+    </div>
+
+    <article class="fiche-carte">
+        <div class="fiche-hero">
+            <div class="fiche-hero-photo">
+                <img src="{{ src_photo }}" alt="{{ recette.titre }}">
+            </div>
+
+            <div class="fiche-hero-infos">
+                <div class="fiche-surtitre">
+                    {{ libelles_saisons[recette.saisonCulturale] ?? 'Toutes saisons' }}
+                    {% if recette.saison %} · {{ recette.saison.libelle }}{% endif %}
+                    {% if recette.partageNational %} · Partagée sur le Réseau Cocagne{% endif %}
+                </div>
+
+                <h1>{{ recette.titre }}</h1>
+
+                {% if recette.description %}
+                    <p class="fiche-desc">{{ recette.description }}</p>
+                {% endif %}
+
+                <div class="fiche-chips">
+                    <span class="fiche-chip" style="padding: 3px 8px;">
+                        <button type="button" class="btn-portion" onclick="changerPortions(-1)" aria-label="Diminuer le nombre de personnes">−</button>
+                        <strong id="affichage-portions" style="min-width: 18px; text-align: center;">{{ recette.nbPersonnes }}</strong>
+                        <span>pers.</span>
+                        <button type="button" class="btn-portion" onclick="changerPortions(1)" aria-label="Augmenter le nombre de personnes">+</button>
+                    </span>
+                    {% if recette.tempsPreparationMin %}
+                        <span class="fiche-chip">
+                            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+                            Prép. <strong>{{ recette.tempsPreparationMin }} min</strong>
+                        </span>
+                    {% endif %}
+                    {% if recette.tempsCuissonMin %}
+                        <span class="fiche-chip">
+                            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.072-2.143-.224-4.054 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.153.433-2.294 1-3a2.5 2.5 0 0 0 2.5 2.5z"/></svg>
+                            Cuisson <strong>{{ recette.tempsCuissonMin }} min</strong>
+                        </span>
+                    {% endif %}
+                </div>
+
+                {% if recette.produits|length > 0 %}
+                    <div class="fiche-paniers">
+                        Paniers associés :
+                        {% for produit in recette.produits %}
+                            <a href="{{ path('app_recettes_index', { produit: produit.id }) }}">{{ produit.nom }}</a>
+                        {% endfor %}
+                    </div>
+                {% endif %}
+            </div>
+        </div>
+
+        <div class="fiche-corps">
+            {# Checklist interactive des ingrédients #}
+            <aside class="bloc-checklist">
+                <div class="checklist-entete">
+                    <h2>Ingrédients</h2>
+                    {% if recette.ingredients|length > 0 %}
+                        <span class="checklist-compteur" id="compteur-ingredients">0 / {{ recette.ingredients|length }}</span>
+                    {% endif %}
+                </div>
+
+                {% if recette.ingredients|length > 0 %}
+                    <ul class="liste-checklist" id="liste-ingredients">
+                        {% for ligne in recette.ingredients %}
+                            <li class="item-ingredient">
+                                <label>
+                                    <input type="checkbox" onchange="majChecklistIngredients(this)">
+                                    <span class="ing-texte">
+                                        <strong>{{ ligne.ingredient.nom }}</strong>
+                                       {% if ligne.quantite %}
+                                            <span class="ing-qte">
+                                                — <span class="qte-dynamique" data-qte-base="{{ ligne.quantite }}">{{ ligne.quantite|trim('0', 'right')|trim('.', 'right') }}</span> {{ ligne.unite }}
+                                            </span>
+                                        {% endif %}
+                                    </span>
+                                </label>
+                            </li>
+                        {% endfor %}
+                    </ul>
+                    <button type="button" class="checklist-reset" onclick="reinitialiserChecklist()">
+                        Tout décocher
+                    </button>
+                {% else %}
+                    <p style="margin: 0; font-size: 0.88rem; color: #637064;">
+                        Aucun ingrédient renseigné pour le moment.
+                        <a href="{{ path('app_recettes_edit', { id: recette.id }) }}" style="color: #2e5c31;">En ajouter</a>
+                    </p>
+                {% endif %}
+            </aside>
+
+            {# Étapes visuelles numérotées #}
+            <div class="bloc-etapes">
+                <h2>Préparation ({{ etapes|length }} étape{{ etapes|length > 1 ? 's' : '' }})</h2>
+                <ol class="liste-etapes">
+                    {% for etape in etapes %}
+                        <li class="carte-etape" onclick="this.classList.toggle('terminee')" title="Cliquer pour marquer cette étape comme faite">
+                            <span class="etape-numero">{{ loop.index }}</span>
+                            <div class="etape-contenu">
+                                <div class="etape-label">Étape {{ loop.index }}</div>
+                                <p class="etape-texte">{{ etape }}</p>
+                            </div>
+                        </li>
+                    {% endfor %}
+                </ol>
+            </div>
+        </div>
+    </article>
+
+    {% if similaires is not empty %}
+        <section>
+            <h2 style="font-size: 1.05rem; color: #1c3b1e; margin: 0 0 12px;">
+                Recettes similaires (rapprochement vectoriel pgvector)
+            </h2>
+            <div class="similaires-grille">
+                {% for item in similaires %}
+                    {% set sim = item.recette %}
+                    {% set photo_sim = sim.photoUrl
+                        ? (sim.photoUrl starts with 'http' ? sim.photoUrl : asset(sim.photoUrl))
+                        : asset('images/recette.png') %}
+                    <a href="{{ path('app_recettes_show', { id: sim.id }) }}" class="similaire-carte">
+                        <img src="{{ photo_sim }}" alt="{{ sim.titre }}" class="similaire-photo" loading="lazy">
+                        <div class="similaire-corps">
+                            <strong>{{ sim.titre }}</strong>
+                            <span>
+                                {{ libelles_saisons[sim.saisonCulturale] ?? 'Toutes saisons' }}
+                                · Similarité {{ item.similarite }}%
+                            </span>
+                        </div>
+                    </a>
+                {% endfor %}
+            </div>
+        </section>
+    {% endif %}
+</div>
+
+<script>
+function majChecklistIngredients(checkbox) {
+    checkbox.closest('.item-ingredient').classList.toggle('coche', checkbox.checked);
+    const total = document.querySelectorAll('#liste-ingredients input[type="checkbox"]').length;
+    const coches = document.querySelectorAll('#liste-ingredients input[type="checkbox"]:checked').length;
+    const badge = document.getElementById('compteur-ingredients');
+    if (badge) {
+        badge.textContent = `${coches} / ${total}`;
+    }
+}
+
+function reinitialiserChecklist() {
+    document.querySelectorAll('#liste-ingredients input[type="checkbox"]').forEach((cb) => {
+        cb.checked = false;
+        cb.closest('.item-ingredient').classList.remove('coche');
+    });
+    const total = document.querySelectorAll('#liste-ingredients input[type="checkbox"]').length;
+    const badge = document.getElementById('compteur-ingredients');
+    if (badge) {
+        badge.textContent = `0 / ${total}`;
+    }
+}
+
+
+
+const portionsBase = {{ recette.nbPersonnes ?: 4 }};
+let portionsActuelles = portionsBase;
+
+function formaterQuantite(valeur) {
+    const arrondi = valeur >= 10 ? Math.round(valeur) : Math.round(valeur * 10) / 10;
+    return Number.isInteger(arrondi)
+        ? String(arrondi)
+        : arrondi.toFixed(1).replace('.', ',');
+}
+
+function changerPortions(delta) {
+    portionsActuelles = Math.max(1, Math.min(30, portionsActuelles + delta));
+    const ratio = portionsActuelles / portionsBase;
+
+    document.getElementById('affichage-portions').textContent = String(portionsActuelles);
+    document.querySelectorAll('.qte-dynamique').forEach((el) => {
+        const base = parseFloat(el.dataset.qteBase);
+        if (!Number.isNaN(base)) {
+            el.textContent = formaterQuantite(base * ratio);
+        }
+    });
+}
+</script>
+{% endblock %}

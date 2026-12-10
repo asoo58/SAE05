@@ -1,0 +1,256 @@
+{% extends 'base.html.twig' %}
+
+{% block title %}{{ est_edition ? 'Modifier la recette' : 'Nouvelle recette' }} — Les Jardins de Cocagne{% endblock %}
+
+{% block stylesheets %}
+    {{ parent() }}
+    <style>
+        .form-recette-wrap {
+            max-width: 820px;
+            margin: 28px auto 56px;
+            padding: 0 20px;
+            font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+            color: #1f2620;
+        }
+        .form-recette-carte {
+            background: #ffffff;
+            border: 1px solid #d8e0d8;
+            border-radius: 8px;
+            padding: 26px 30px;
+        }
+        .form-recette-carte h1 {
+            margin: 0 0 20px;
+            font-size: 1.45rem;
+            color: #1c3b1e;
+            padding-bottom: 12px;
+            border-bottom: 1px solid #e5ebe5;
+        }
+        .champ { margin-bottom: 16px; }
+        .champ label {
+            display: block;
+            font-size: 0.84rem;
+            font-weight: 600;
+            color: #364337;
+            margin-bottom: 5px;
+        }
+        .champ input[type="text"],
+        .champ input[type="number"],
+        .champ select,
+        .champ textarea {
+            width: 100%;
+            box-sizing: border-box;
+            padding: 8px 11px;
+            border: 1px solid #c6cfc7;
+            border-radius: 6px;
+            font-size: 0.9rem;
+        }
+        .grille-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+        .grille-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+        .liste-produits-check {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 10px;
+        }
+        .liste-produits-check label {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            padding: 6px 12px;
+            border: 1px solid #cfd7d0;
+            border-radius: 6px;
+            background: #f9fbf9;
+            font-weight: 500;
+            cursor: pointer;
+        }
+        .ligne-ingredient {
+            display: grid;
+            grid-template-columns: 2fr 1fr 1fr auto;
+            gap: 8px;
+            margin-bottom: 8px;
+        }
+        .btn-simple {
+            padding: 8px 14px;
+            border-radius: 6px;
+            font-size: 0.88rem;
+            font-weight: 600;
+            text-decoration: none;
+            border: 1px solid #c5cec6;
+            background: #ffffff;
+            color: #222d23;
+            cursor: pointer;
+        }
+        .btn-vert {
+            background: #2e5c31;
+            border-color: #2e5c31;
+            color: #ffffff;
+        }
+        .btn-vert:hover { background: #234725; }
+    </style>
+{% endblock %}
+
+{% block body %}
+<div class="form-recette-wrap">
+    <div style="margin-bottom: 14px;">
+        <a href="{{ path('app_recettes_index') }}" class="btn-simple">← Retour aux recettes</a>
+    </div>
+
+    <form method="post" enctype="multipart/form-data" class="form-recette-carte">
+        <input type="hidden" name="_token" value="{{ csrf_token('recette_form') }}">
+
+        <h1>{{ est_edition ? 'Modifier la recette' : 'Ajouter une recette de cuisine' }}</h1>
+
+        <div class="champ">
+            <label for="titre">Titre de la recette *</label>
+            <input id="titre" type="text" name="titre" required maxlength="200" value="{{ recette.titre }}">
+        </div>
+
+        <div class="champ">
+            <label for="description">Présentation courte</label>
+            <textarea id="description" name="description" rows="2">{{ recette.description }}</textarea>
+        </div>
+
+        <div class="champ">
+         <label for="photo_fichier">Photo de la recette (JPG, PNG ou WebP)</label>
+         {% if recette.photoUrl %}
+             <div style="margin-bottom: 10px;">
+                 <img
+                     src="{{ recette.photoUrl starts with 'http' ? recette.photoUrl : asset(recette.photoUrl) }}"
+                     alt="{{ recette.titre }}"
+                     style="width: 180px; height: 115px; object-fit: cover; border-radius: 6px; border: 1px solid #d5ddd5;"
+                 >
+             </div>
+         {% endif %}
+         <input id="photo_fichier" type="file" name="photo_fichier" accept="image/jpeg,image/png,image/webp" class="form-control">
+         <input
+             type="text"
+             name="photo_url"
+             value="{{ recette.photoUrl }}"
+             placeholder="Ou coller une URL / un chemin local (ex. images/panier-legumes.jpg)"
+             style="margin-top: 8px;">
+        </div>
+
+        <div class="grille-2">
+            <div class="champ">
+                <label for="saison_culturale">Saison culturale</label>
+                <select id="saison_culturale" name="saison_culturale">
+                    {% for code, lib in {
+                        'printemps': 'Printemps',
+                        'ete': 'Été',
+                        'automne': 'Automne',
+                        'hiver': 'Hiver',
+                        'toutes': 'Toutes saisons'
+                    } %}
+                        <option value="{{ code }}" {{ recette.saisonCulturale == code ? 'selected' : '' }}>{{ lib }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+
+            <div class="champ">
+                <label for="id_saison">Saison associative (optionnel)</label>
+                <select id="id_saison" name="id_saison">
+                    <option value="">Aucune saison précise</option>
+                    {% for s in saisons_assoc %}
+                        <option value="{{ s.id }}" {{ recette.saison and recette.saison.id == s.id ? 'selected' : '' }}>
+                            {{ s.libelle }}
+                        </option>
+                    {% endfor %}
+                </select>
+            </div>
+        </div>
+
+        <div class="grille-3">
+            <div class="champ">
+                <label for="temps_preparation_min">Préparation (min)</label>
+                <input id="temps_preparation_min" type="number" min="0" name="temps_preparation_min" value="{{ recette.tempsPreparationMin }}">
+            </div>
+            <div class="champ">
+                <label for="temps_cuisson_min">Cuisson (min)</label>
+                <input id="temps_cuisson_min" type="number" min="0" name="temps_cuisson_min" value="{{ recette.tempsCuissonMin }}">
+            </div>
+            <div class="champ">
+                <label for="nb_personnes">Nombre de personnes</label>
+                <input id="nb_personnes" type="number" min="1" name="nb_personnes" value="{{ recette.nbPersonnes ?: 4 }}">
+            </div>
+        </div>
+
+        <div class="champ">
+            <label>Paniers / Produits mis en valeur par cette recette</label>
+            <div class="liste-produits-check">
+                {% for produit in produits %}
+                    <label>
+                        <input
+                            type="checkbox"
+                            name="produits[]"
+                            value="{{ produit.id }}"
+                            {{ recette.produits.contains(produit) ? 'checked' : '' }}
+                        >
+                        {{ produit.nom }}
+                    </label>
+                {% endfor %}
+            </div>
+        </div>
+
+        <div class="champ">
+            <label>Ingrédients</label>
+            <datalist id="liste-ingredients-connus">
+                {% for ing in ingredients_existants %}
+                    <option value="{{ ing.nom }}">
+                {% endfor %}
+            </datalist>
+
+            <div id="zone-ingredients">
+                {% for ligne in recette.ingredients %}
+                    <div class="ligne-ingredient">
+                        <input type="text" name="ingredient_nom[]" list="liste-ingredients-connus" value="{{ ligne.ingredient.nom }}" placeholder="Ex. Potimarron">
+                        <input type="text" name="ingredient_quantite[]" value="{{ ligne.quantite }}" placeholder="Quantité">
+                        <input type="text" name="ingredient_unite[]" value="{{ ligne.unite }}" placeholder="g, pièce, cl...">
+                        <button type="button" class="btn-simple" onclick="this.parentElement.remove()">×</button>
+                    </div>
+                {% else %}
+                    <div class="ligne-ingredient">
+                        <input type="text" name="ingredient_nom[]" list="liste-ingredients-connus" placeholder="Ex. Carotte Bio">
+                        <input type="text" name="ingredient_quantite[]" placeholder="Quantité">
+                        <input type="text" name="ingredient_unite[]" placeholder="g, pièce, cl...">
+                        <button type="button" class="btn-simple" onclick="this.parentElement.remove()">×</button>
+                    </div>
+                {% endfor %}
+            </div>
+            <button type="button" class="btn-simple" onclick="ajouterLigneIngredient()">+ Ajouter un ingrédient</button>
+        </div>
+
+        <div class="champ">
+            <label for="instructions">Étapes de préparation *</label>
+            <textarea id="instructions" name="instructions" rows="6" required>{{ recette.instructions }}</textarea>
+        </div>
+
+        <div class="champ">
+            <label style="display: inline-flex; align-items: center; gap: 8px; cursor: pointer;">
+                <input type="checkbox" name="partage_national" value="1" {{ recette.partageNational ? 'checked' : '' }}>
+                Partager cette recette dans la base nationale du Réseau Cocagne
+            </label>
+        </div>
+
+        <div style="display: flex; gap: 10px; justify-content: flex-end; margin-top: 20px;">
+            <a href="{{ path('app_recettes_index') }}" class="btn-simple">Annuler</a>
+            <button type="submit" class="btn-simple btn-vert">
+                {{ est_edition ? 'Enregistrer les modifications' : 'Créer la recette' }}
+            </button>
+        </div>
+    </form>
+</div>
+
+<script>
+function ajouterLigneIngredient() {
+    const zone = document.getElementById('zone-ingredients');
+    const div = document.createElement('div');
+    div.className = 'ligne-ingredient';
+    div.innerHTML = `
+        <input type="text" name="ingredient_nom[]" list="liste-ingredients-connus" placeholder="Ingrédient">
+        <input type="text" name="ingredient_quantite[]" placeholder="Quantité">
+        <input type="text" name="ingredient_unite[]" placeholder="Unité">
+        <button type="button" class="btn-simple" onclick="this.parentElement.remove()">×</button>
+    `;
+    zone.appendChild(div);
+}
+</script>
+{% endblock %}

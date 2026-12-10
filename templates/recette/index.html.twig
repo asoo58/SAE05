@@ -1,0 +1,371 @@
+{% extends 'base.html.twig' %}
+
+{% block title %}Recettes de saison — Les Jardins de Cocagne{% endblock %}
+
+{% block stylesheets %}
+    {{ parent() }}
+    <style>
+        .recettes-page {
+            max-width: 1140px;
+            margin: 28px auto 56px;
+            padding: 0 20px;
+            font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+            color: #1f2620;
+        }
+        .recettes-entete {
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: space-between;
+            align-items: flex-end;
+            gap: 16px;
+            margin-bottom: 22px;
+            padding-bottom: 14px;
+            border-bottom: 1px solid #d9dfd9;
+        }
+        .recettes-entete h1 {
+            margin: 0 0 4px;
+            font-size: 1.55rem;
+            font-weight: 700;
+            color: #1c3b1e;
+        }
+        .recettes-entete p {
+            margin: 0;
+            font-size: 0.9rem;
+            color: #556156;
+        }
+        .btn-simple {
+            display: inline-block;
+            padding: 9px 16px;
+            border-radius: 6px;
+            font-size: 0.88rem;
+            font-weight: 600;
+            text-decoration: none;
+            border: 1px solid #c5cec6;
+            background: #ffffff;
+            color: #222d23;
+            cursor: pointer;
+        }
+        .btn-simple:hover { background: #f2f5f2; color: #162017; }
+        .btn-vert {
+            background: #2e5c31;
+            border-color: #2e5c31;
+            color: #ffffff;
+        }
+        .btn-vert:hover { background: #234725; color: #ffffff; }
+
+        /* Barre de recherche hybride + filtres panier / saison */
+        .barre-recherche {
+            background: #ffffff;
+            border: 1px solid #d8e0d8;
+            border-radius: 8px;
+            padding: 18px 20px;
+            margin-bottom: 24px;
+        }
+        .recherche-grille {
+            display: grid;
+            grid-template-columns: 2fr 1.1fr 1fr 0.9fr auto;
+            gap: 10px;
+            align-items: end;
+        }
+        .champ-filtre label {
+            display: block;
+            font-size: 0.78rem;
+            font-weight: 600;
+            color: #465347;
+            margin-bottom: 4px;
+        }
+        .champ-filtre input,
+        .champ-filtre select {
+            width: 100%;
+            box-sizing: border-box;
+            padding: 8px 10px;
+            border: 1px solid #c6cfc7;
+            border-radius: 6px;
+            font-size: 0.9rem;
+            background: #ffffff;
+            color: #1f2620;
+        }
+        .raccourcis-saison {
+            margin-top: 12px;
+            padding-top: 12px;
+            border-top: 1px solid #edf0ed;
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            gap: 8px;
+            font-size: 0.82rem;
+            color: #556156;
+        }
+        .tag-filtre {
+            padding: 4px 10px;
+            border-radius: 999px;
+            border: 1px solid #ced7cf;
+            background: #f8faf8;
+            color: #2b382c;
+            text-decoration: none;
+            font-size: 0.8rem;
+        }
+        .tag-filtre.actif {
+            background: #2e5c31;
+            border-color: #2e5c31;
+            color: #ffffff;
+        }
+
+        /* Grille de cartes */
+        .grille-recettes {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 18px;
+        }
+        .carte-recette {
+            background: #ffffff;
+            border: 1px solid #d9e0d9;
+            border-radius: 8px;
+            padding: 18px 20px;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            gap: 12px;
+        }
+        .carte-recette h2 {
+            margin: 6px 0;
+            font-size: 1.08rem;
+            font-weight: 700;
+        }
+        .carte-recette h2 a {
+            color: #1c3b1e;
+            text-decoration: none;
+        }
+        .carte-recette h2 a:hover { text-decoration: underline; }
+        .carte-desc {
+            font-size: 0.86rem;
+            color: #4f5b50;
+            line-height: 1.5;
+            margin: 0;
+        }
+        .etiquettes {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 6px;
+        }
+        .etiquette {
+            font-size: 0.74rem;
+            padding: 2px 8px;
+            border-radius: 4px;
+            background: #eff3ef;
+            color: #2f4431;
+            border: 1px solid #d7e1d8;
+        }
+        .etiquette-panier {
+            background: #f7f4ec;
+            color: #5c4a1d;
+            border-color: #e4dcc6;
+        }
+        .carte-bas {
+            padding-top: 10px;
+            border-top: 1px solid #eef1ee;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            font-size: 0.8rem;
+            color: #5b685c;
+        }
+        .score-vecteur {
+            font-family: ui-monospace, SFMono-Regular, monospace;
+            font-size: 0.75rem;
+            color: #2e5c31;
+            font-weight: 600;
+        }
+        .etat-vide {
+            background: #ffffff;
+            border: 1px solid #d8e0d8;
+            border-radius: 8px;
+            padding: 36px 20px;
+            text-align: center;
+            color: #556156;
+        }
+
+        @media (max-width: 980px) {
+            .recherche-grille { grid-template-columns: 1fr 1fr; }
+            .grille-recettes { grid-template-columns: repeat(2, 1fr); }
+        }
+        @media (max-width: 640px) {
+            .recherche-grille, .grille-recettes { grid-template-columns: 1fr; }
+        }
+
+
+        .carte-recette {
+            background: #ffffff;
+            border: 1px solid #d9e0d9;
+            border-radius: 8px;
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+        }
+        .carte-photo {
+            display: block;
+            width: 100%;
+            height: 185px;
+            background: #eef3ee;
+            overflow: hidden;
+        }
+        .carte-photo img {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            display: block;
+        }
+        .carte-corps {
+            padding: 16px 18px 18px;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            gap: 12px;
+            flex: 1;
+        }
+    </style>
+{% endblock %}
+
+{% block body %}
+{% set libelles_saisons = {
+    'printemps': 'Printemps',
+    'ete': 'Été',
+    'automne': 'Automne',
+    'hiver': 'Hiver',
+    'toutes': 'Toutes saisons'
+} %}
+
+<div class="recettes-page">
+    <div class="recettes-entete">
+        <div>
+            <h1>Recettes de cuisine</h1>
+            <p>
+                {{ resultats|length }} recette(s) · Recherche textuelle (TSVECTOR) &amp; sémantique par vecteurs (pgvector)
+            </p>
+        </div>
+        <a href="{{ path('app_recettes_new') }}" class="btn-simple btn-vert">+ Ajouter une recette</a>
+    </div>
+
+    <form method="get" action="{{ path('app_recettes_index') }}" class="barre-recherche">
+        <div class="recherche-grille">
+            <div class="champ-filtre">
+                <label for="q">Rechercher un plat, un légume ou une envie</label>
+                <input
+                    id="q"
+                    type="text"
+                    name="q"
+                    value="{{ terme }}"
+                    placeholder="Ex. soupe hiver, potimarron, plat rapide aux œufs..."
+                >
+            </div>
+
+            <div class="champ-filtre">
+                <label for="produit">Panier / Produit</label>
+                <select id="produit" name="produit">
+                    <option value="">Tous les paniers</option>
+                    {% for produit in produits %}
+                        <option value="{{ produit.id }}" {{ id_produit == produit.id ? 'selected' : '' }}>
+                            {{ produit.nom }}
+                        </option>
+                    {% endfor %}
+                </select>
+            </div>
+
+            <div class="champ-filtre">
+                <label for="saison">Saison</label>
+                <select id="saison" name="saison">
+                    <option value="">Toutes les saisons</option>
+                    {% for code, label in libelles_saisons %}
+                        {% if code != 'toutes' %}
+                            <option value="{{ code }}" {{ saison_selectionnee == code ? 'selected' : '' }}>
+                                {{ label }}
+                            </option>
+                        {% endif %}
+                    {% endfor %}
+                </select>
+            </div>
+
+            <div class="champ-filtre">
+                <label for="mode">Moteur</label>
+                <select id="mode" name="mode">
+                    <option value="hybride" {{ mode == 'hybride' ? 'selected' : '' }}>Hybride (Texte + Vecteur)</option>
+                    <option value="vectoriel" {{ mode == 'vectoriel' ? 'selected' : '' }}>Vecteurs uniquement</option>
+                    <option value="textuel" {{ mode == 'textuel' ? 'selected' : '' }}>Texte uniquement</option>
+                </select>
+            </div>
+
+            <button type="submit" class="btn-simple btn-vert">Rechercher</button>
+        </div>
+
+        <div class="raccourcis-saison">
+            <span>Accès rapide :</span>
+            <a href="{{ path('app_recettes_index', { saison: saison_actuelle }) }}"
+               class="tag-filtre {{ saison_selectionnee == saison_actuelle ? 'actif' : '' }}">
+                De saison ({{ libelles_saisons[saison_actuelle] }})
+            </a>
+            {% for produit in produits|slice(0, 4) %}
+                <a href="{{ path('app_recettes_index', { produit: produit.id, saison: saison_selectionnee }) }}"
+                   class="tag-filtre {{ id_produit == produit.id ? 'actif' : '' }}">
+                    {{ produit.nom }}
+                </a>
+            {% endfor %}
+            {% if terme or id_produit or saison_selectionnee %}
+                <a href="{{ path('app_recettes_index') }}" class="tag-filtre">Réinitialiser</a>
+            {% endif %}
+        </div>
+    </form>
+
+    {% if resultats is empty %}
+        <div class="etat-vide">
+            <p>Aucune recette ne correspond à vos critères.</p>
+            <a href="{{ path('app_recettes_index') }}" class="btn-simple">Afficher toutes les recettes</a>
+        </div>
+    {% else %}
+        <div class="grille-recettes">
+            {% for item in resultats %}
+                {% set r = item.recette %}
+                {% set src_photo = r.photoUrl
+                    ? (r.photoUrl starts with 'http' ? r.photoUrl : asset(r.photoUrl))
+                    : asset('images/recette.png') %}
+                <article class="carte-recette">
+                    <a href="{{ path('app_recettes_show', { id: r.id }) }}" class="carte-photo">
+                        <img src="{{ src_photo }}" alt="{{ r.titre }}" loading="lazy">
+                    </a>
+
+                    <div class="carte-corps">
+                        <div>
+                            <div class="etiquettes">
+                                <span class="etiquette">{{ libelles_saisons[r.saisonCulturale] ?? 'Toutes saisons' }}</span>
+                                {% for p in r.produits %}
+                                    <span class="etiquette etiquette-panier">{{ p.nom }}</span>
+                                {% endfor %}
+                            </div>
+
+                            <h2>
+                                <a href="{{ path('app_recettes_show', { id: r.id }) }}">{{ r.titre }}</a>
+                            </h2>
+
+                            <p class="carte-desc">
+                                {{ (r.description ?: r.instructions)|slice(0, 115) }}{% if (r.description ?: r.instructions)|length > 115 %}…{% endif %}
+                            </p>
+                        </div>
+
+                        <div class="carte-bas">
+                            <span>
+                                {% if r.tempsPreparationMin %}Prép. {{ r.tempsPreparationMin }} min{% endif %}
+                                {% if r.tempsCuissonMin %} · Cuiss. {{ r.tempsCuissonMin }} min{% endif %}
+                                · {{ r.nbPersonnes }} pers.
+                            </span>
+                            {% if terme %}
+                                <span class="score-vecteur" title="Score texte : {{ item.score_texte|number_format(2) }} / Similarité vecteur : {{ (item.score_vecteur * 100)|round }}%">
+                                    Vect. {{ (item.score_vecteur * 100)|round }}%
+                                </span>
+                            {% endif %}
+                        </div>
+                    </div>
+                </article>
+            {% endfor %}
+        </div>
+    {% endif %}
+</div>
+{% endblock %}

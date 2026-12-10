@@ -48,6 +48,14 @@ class Recette
     #[ORM\Column(options: ['default' => true])]
     private bool $partage_national = true;
 
+    #[Groups(['api_read'])]
+    #[ORM\Column(length: 20, options: ['default' => 'toutes'])]
+    private string $saisonCulturale = 'toutes';
+
+    #[Groups(['api_read'])]
+    #[ORM\Column(name: 'photo_url', length: 255, nullable: true)]
+    private ?string $photoUrl = null;
+
     // tsv_recherche : TSVECTOR
     #[ORM\Column(type: 'tsvector', nullable: true)]
     private ?string $tsvRecherche = null;
@@ -61,14 +69,28 @@ class Recette
     #[ORM\JoinColumn(name: 'id_structure_origine', nullable: true, onDelete: 'SET NULL')]
     private ?Structure $structureOrigine = null;
 
+    #[Groups(['api_read'])]
+    #[ORM\ManyToOne]
+    #[ORM\JoinColumn(name: 'id_saison', referencedColumnName: 'id', nullable: true, onDelete: 'SET NULL')]
+    private ?Saison $saison = null;
+
+    /** @var Collection<int, Produit> */
+    #[Groups(['api_read'])]
+    #[ORM\ManyToMany(targetEntity: Produit::class)]
+    #[ORM\JoinTable(name: 'recette_produit')]
+    #[ORM\JoinColumn(name: 'id_recette', referencedColumnName: 'id', onDelete: 'CASCADE')]
+    #[ORM\InverseJoinColumn(name: 'id_produit', referencedColumnName: 'id_produit', onDelete: 'CASCADE')]
+    private Collection $produits;
+
     /** @var Collection<int, RecetteIngredient> */
     #[ORM\OneToMany(targetEntity: RecetteIngredient::class, mappedBy: 'recette', cascade: ['persist'], orphanRemoval: true)]
     private Collection $ingredients;
 
-    public function __construct() { $this->ingredients = new ArrayCollection(); }
-    public function getStructureOrigine(): ?Structure { return $this->structureOrigine; }
-    public function setStructureOrigine(?Structure $structure): static { $this->structureOrigine = $structure; return $this; }
-    public function getIngredients(): Collection { return $this->ingredients; }
+    public function __construct()
+    {
+        $this->ingredients = new ArrayCollection();
+        $this->produits = new ArrayCollection();
+    }
 
     public function getId(): ?int
     {
@@ -159,6 +181,30 @@ class Recette
         return $this;
     }
 
+    public function getSaisonCulturale(): string
+    {
+        return $this->saisonCulturale;
+    }
+
+    public function setSaisonCulturale(string $saisonCulturale): static
+    {
+        $this->saisonCulturale = $saisonCulturale;
+
+        return $this;
+    }
+
+    public function getPhotoUrl(): ?string
+    {
+        return $this->photoUrl;
+    }
+
+    public function setPhotoUrl(?string $photoUrl): static
+    {
+        $this->photoUrl = $photoUrl;
+
+        return $this;
+    }
+
     public function getTsvRecherche(): ?string
     {
         return $this->tsvRecherche;
@@ -179,6 +225,75 @@ class Recette
     public function setEmbedding(?string $embedding): static
     {
         $this->embedding = $embedding;
+
+        return $this;
+    }
+
+    public function getStructureOrigine(): ?Structure
+    {
+        return $this->structureOrigine;
+    }
+
+    public function setStructureOrigine(?Structure $structure): static
+    {
+        $this->structureOrigine = $structure;
+
+        return $this;
+    }
+
+    public function getSaison(): ?Saison
+    {
+        return $this->saison;
+    }
+
+    public function setSaison(?Saison $saison): static
+    {
+        $this->saison = $saison;
+
+        return $this;
+    }
+
+    /** @return Collection<int, Produit> */
+    public function getProduits(): Collection
+    {
+        return $this->produits;
+    }
+
+    public function addProduit(Produit $produit): static
+    {
+        if (!$this->produits->contains($produit)) {
+            $this->produits->add($produit);
+        }
+
+        return $this;
+    }
+
+    public function removeProduit(Produit $produit): static
+    {
+        $this->produits->removeElement($produit);
+
+        return $this;
+    }
+
+    /** @return Collection<int, RecetteIngredient> */
+    public function getIngredients(): Collection
+    {
+        return $this->ingredients;
+    }
+
+    public function addIngredient(RecetteIngredient $recetteIngredient): static
+    {
+        if (!$this->ingredients->contains($recetteIngredient)) {
+            $this->ingredients->add($recetteIngredient);
+            $recetteIngredient->setRecette($this);
+        }
+
+        return $this;
+    }
+
+    public function removeIngredient(RecetteIngredient $recetteIngredient): static
+    {
+        $this->ingredients->removeElement($recetteIngredient);
 
         return $this;
     }
