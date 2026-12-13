@@ -3,12 +3,14 @@
 namespace App\Service;
 
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
+use Symfony\Contracts\Cache\CacheInterface;
 use Symfony\Contracts\HttpClient\HttpClientInterface;
 
 class OsrmService
 {
     public function __construct(
         private HttpClientInterface $clientHttp,
+        private CacheInterface $cache,
         #[Autowire(env: 'OSRM_URL')]
         private string $urlOsrm = 'http://osrm:5000',
     ) {
@@ -37,8 +39,7 @@ class OsrmService
             $coordonnees
         );
 
-        $reponse = $this->clientHttp->request('GET', $url);
-        $donnees = $reponse->toArray();
+        $donnees = $this->chargerReponseCachee('osrm_route_', $url);
 
         if (($donnees['code'] ?? '') !== 'Ok' || empty($donnees['routes'][0])) {
             throw new \RuntimeException('Impossible de calculer l\'itinéraire avec OSRM.');
@@ -83,8 +84,7 @@ class OsrmService
             $coordonnees
         );
 
-        $reponse = $this->clientHttp->request('GET', $url);
-        $donnees = $reponse->toArray();
+        $donnees = $this->chargerReponseCachee('osrm_table_', $url);
 
         if (($donnees['code'] ?? '') !== 'Ok') {
             throw new \RuntimeException('Impossible de calculer la matrice de distances avec OSRM.');
@@ -107,5 +107,16 @@ class OsrmService
         );
 
         return implode(';', $chainePoints);
+    }
+
+    private function chargerReponseCachee(string $prefixe, string $url): array
+    {
+        return $this->cache->get($prefixe . hash('sha256', $url), function ($item) use ($url): array {
+            $item->expiresAfter(21600);
+
+            return $this->clientHttp
+                ->request('GET', $url, ['timeout' => 5.0, 'max_duration' => 8.0])
+                ->toArray();
+        });
     }
 }
