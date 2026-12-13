@@ -66,6 +66,7 @@ class FeuilleDeRouteService
                 'date_livraison' => $tournee['date_livraison'] ?? date('d/m/Y'),
                 'vehicule' => $tournee['vehicule'] ?? 'Non affecté',
                 'chauffeur' => $tournee['chauffeur'] ?? 'Non affecté',
+                'depart' => $tournee['depart'] ?? [],
                 'est_livree' => (bool) ($tournee['est_livree'] ?? false),
                 'types_produits' => $listeTypesProduits,
                 'etapes' => $etapesPreparees,
