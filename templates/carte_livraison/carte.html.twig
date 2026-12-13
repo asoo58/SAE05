@@ -1,0 +1,195 @@
+{% extends 'base.html.twig' %}
+
+{% block title %}Carte des dépôts - Les Jardins de Cocagne{% endblock %}
+
+{% block stylesheets %}
+    <style>
+        .page-carte-consultation {
+            max-width: 1200px;
+            margin: 0 auto;
+            padding: 24px 20px 40px;
+            font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+            color: #1b2f1d;
+        }
+
+        .carte-consultation-entete {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 16px;
+            flex-wrap: wrap;
+            margin-bottom: 18px;
+        }
+
+        .carte-consultation-entete h1 {
+            margin: 0;
+            font-size: 1.8rem;
+        }
+
+        .carte-consultation-entete p {
+            margin: 4px 0 0;
+            color: #5b6b5d;
+        }
+
+        .carte-consultation-bouton {
+            display: inline-block;
+            padding: 10px 18px;
+            border-radius: 8px;
+            background: #2e7d32;
+            color: #fff;
+            text-decoration: none;
+            font-weight: 600;
+        }
+
+        .carte-consultation-bouton:hover {
+            background: #256428;
+        }
+
+        .carte-consultation-grille {
+            display: grid;
+            grid-template-columns: minmax(0, 1.6fr) minmax(260px, 0.9fr);
+            gap: 18px;
+            align-items: start;
+        }
+
+        .carte-consultation-carte {
+            height: 560px;
+            border-radius: 12px;
+            border: 1px solid #d8e2d8;
+            overflow: hidden;
+            background: #eef3ee;
+        }
+
+        .carte-consultation-panel {
+            border: 1px solid #d8e2d8;
+            border-radius: 12px;
+            background: #fff;
+            padding: 16px;
+        }
+
+        .carte-consultation-colonne {
+            display: flex;
+            flex-direction: column;
+            gap: 18px;
+        }
+
+        .carte-consultation-panel h2 {
+            margin: 0 0 10px;
+            font-size: 1.1rem;
+        }
+
+        .carte-consultation-liste {
+            list-style: none;
+            margin: 0;
+            padding: 0;
+            max-height: 470px;
+            overflow-y: auto;
+        }
+
+        .carte-consultation-liste li {
+            padding: 9px 10px;
+            border-bottom: 1px solid #edf1ed;
+            cursor: pointer;
+            border-radius: 6px;
+        }
+
+        .carte-consultation-liste li:hover {
+            background: #f2f7f2;
+        }
+
+        .carte-consultation-liste li.depot-non-accessible {
+            opacity: 0.55;
+        }
+
+        .carte-consultation-nom {
+            font-weight: 600;
+        }
+
+        .carte-consultation-detail {
+            font-size: 0.85rem;
+            color: #5b6b5d;
+        }
+
+        .carte-consultation-legende {
+            display: flex;
+            gap: 14px;
+            flex-wrap: wrap;
+            font-size: 0.85rem;
+            margin-top: 12px;
+        }
+
+        .carte-consultation-legende span::before {
+            content: "";
+            display: inline-block;
+            width: 10px;
+            height: 10px;
+            border-radius: 50%;
+            margin-right: 5px;
+            background: #2e7d32;
+        }
+
+        .carte-consultation-legende span.depot-non-accessible::before {
+            background: #9aa39b;
+        }
+
+        @media (max-width: 900px) {
+            .carte-consultation-grille {
+                grid-template-columns: 1fr;
+            }
+            .carte-consultation-carte {
+                height: 420px;
+            }
+        }
+    </style>
+{% endblock %}
+
+{% block body %}
+    <div
+        class="page-carte-consultation"
+        data-controller="carte-consultation"
+        data-carte-consultation-depots-value="{{ depots|json_encode|e('html_attr') }}"
+        data-carte-consultation-depart-value="{{ depart|json_encode|e('html_attr') }}"
+        data-carte-consultation-url-creation-value="{{ path('app_carte_livraison') }}"
+    >
+        <div class="carte-consultation-entete">
+            <div>
+                <h1>Carte des dépôts</h1>
+                <p>Consultez les lieux où le chauffeur doit déposer les paniers. Aucune tournée n'est nécessaire pour voir cette carte.</p>
+            </div>
+            <a href="{{ path('app_carte_livraison') }}" data-turbo="false" class="carte-consultation-bouton">Créer une tournée</a>
+        </div>
+
+        <div class="carte-consultation-grille">
+            <div class="carte-consultation-carte" data-carte-consultation-target="carte"></div>
+
+            <div class="carte-consultation-colonne">
+                <div class="carte-consultation-panel">
+                    <h2>Dépôts ({{ depots|length }})</h2>
+                    <ul class="carte-consultation-liste">
+                        {% for depot in depots %}
+                            <li
+                                class="{{ depot.categorie_type == 'reserve' ? 'depot-non-accessible' : '' }}"
+                                data-carte-consultation-target="ligneDepot"
+                                data-id-depot="{{ depot.id }}"
+                                data-action="click->carte-consultation#centrerSurDepot"
+                            >
+                                <div class="carte-consultation-nom">{{ depot.nom }}</div>
+                                <div class="carte-consultation-detail">{{ depot.adresse }}</div>
+                                <div class="carte-consultation-detail">
+                                    {{ depot.categorie_libelle }}
+                                    {% if depot.categorie_type == 'reserve' %}(non accessible){% endif %}
+                                    · {{ depot.capacite_max }} paniers max
+                                </div>
+                            </li>
+                        {% endfor %}
+                    </ul>
+
+                    <div class="carte-consultation-legende">
+                        <span>Accessible</span>
+                        <span class="depot-non-accessible">Non accessible (grisé)</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+{% endblock %}

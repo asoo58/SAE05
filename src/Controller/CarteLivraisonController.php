@@ -33,8 +33,7 @@ final class CarteLivraisonController extends AbstractController
 
     #[Route('/carte', name: 'app_carte_livraison_carte', methods: ['GET'])]
     public function carte(
-        DepotRepository $depotRepository,
-        TourneeRepository $tourneeRepository
+        DepotRepository $depotRepository
     ): Response {
         $depots = $depotRepository->findBy([], ['nom' => 'ASC']);
 
@@ -78,7 +77,6 @@ final class CarteLivraisonController extends AbstractController
         return $this->render('carte_livraison/carte.html.twig', [
             'depots' => $listeDepots,
             'depart' => self::DEPART_PAR_DEFAUT,
-            'tournees' => $this->construireListeTournees($tourneeRepository),
         ]);
     }
 
