@@ -10,9 +10,8 @@ class FeuilleDeRouteService
      * @param array  $tourneesBrutes Liste des tournées avec leurs étapes ordonnées et leurs livraisons
      * @param string $tri            'client' ou 'produit'
      */
-    public function preparerDonnees(array $tourneesBrutes, string $tri = 'client'): array
+    public function preparerDonnees(array $tourneesBrutes): array
     {
-        $triValide = in_array($tri, ['client', 'produit'], true) ? $tri : 'client';
         $tourneesPreparees = [];
 
         foreach ($tourneesBrutes as $tournee) {
@@ -24,20 +23,10 @@ class FeuilleDeRouteService
             foreach ($tournee['etapes'] ?? [] as $index => $etape) {
                 $livraisons = $etape['livraisons'] ?? [];
 
-                // Tri des livraisons selon le choix de la structure
-                usort($livraisons, function (array $a, array $b) use ($triValide): int {
-                    if ($triValide === 'produit') {
-                        $comparaison = strcasecmp($a['type_produit'] ?? '', $b['type_produit'] ?? '');
-                        return $comparaison !== 0
-                            ? $comparaison
-                            : strcasecmp($a['client_nom'] ?? '', $b['client_nom'] ?? '');
-                    }
-
-                    $comparaison = strcasecmp($a['client_nom'] ?? '', $b['client_nom'] ?? '');
-                    return $comparaison !== 0
-                        ? $comparaison
-                        : strcasecmp($a['type_produit'] ?? '', $b['type_produit'] ?? '');
-                });
+                usort($livraisons, static fn (array $a, array $b): int =>
+                    strcasecmp($a['client_nom'] ?? '', $b['client_nom'] ?? '')
+                    ?: strcasecmp($a['type_produit'] ?? '', $b['type_produit'] ?? '')
+                );
 
                 // Synthèse des quantités par type de produit pour ce point de dépôt
                 $syntheseDepot = [];
@@ -85,9 +74,6 @@ class FeuilleDeRouteService
             ];
         }
 
-        return [
-            'tri' => $triValide,
-            'tournees' => $tourneesPreparees,
-        ];
+        return ['tournees' => $tourneesPreparees];
     }
 }
