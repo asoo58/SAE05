@@ -28,7 +28,7 @@
             <div class="contenu-module">
                 <h3>Organisation des tournées</h3>
                 <p>Planifiez vos livraisons selon le nombre de paniers, la capacité des dépôts et celle des camionnettes, puis optimisez vos trajets.</p>
-                <a href="/carte-livraison" data-turbo="false" class="btn-module">Organiser une tournée</a>
+                <a href="{{ path('app_carte_livraison') }}" data-turbo="false" class="btn-module">Organiser une tournée</a>
             </div>
         </div>
 
@@ -41,8 +41,8 @@
             </div>
             <div class="contenu-module">
                 <h3>Carte Livraison</h3>
-                <p>Repérez sur la carte les lieux où récupérer vos paniers (boulangeries, entreprises, serres) et suivez nos circuits de livraison.</p>
-                <a href="#" class="btn-module">Voir la carte</a>
+                <p>Repérez sur la carte les lieux où récupérer vos paniers et consultez les tournées existantes avant d'en créer une nouvelle.</p>
+                <a href="{{ path('app_carte_livraison_carte') }}" data-turbo="false" class="btn-module">Voir la carte</a>
             </div>
         </div>
 
