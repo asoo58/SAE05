@@ -37,23 +37,58 @@ Application web développée sous **Symfony 7** et conteneurisée avec **Docker 
 
 - [Docker Desktop](https://www.docker.com/products/docker-desktop/) installé et démarré.
 - [Git](https://git-scm.com/) installé.
+- Les ports **8090** (application) et **5432** (PostgreSQL) libres.
 
 ---
 
 ### 2. Cloner le projet
 
 ```bash
-git clone https://github.com/asoo58/SAE05.git
+git clone -b tournees https://github.com/asoo58/SAE05.git
 cd SAE05
 ```
 
-### 3. Démarrer les conteneurs
+> La branche **`tournees`** contient la version à jour du projet. Si elle a été fusionnée dans `main`, le `-b tournees` n'est plus nécessaire.
+
+### 3. Créer le fichier de configuration
+
+```bash
+cp .env.example .env
+```
+
+Sous Windows (PowerShell) :
+
+```powershell
+Copy-Item .env.example .env
+```
+
+Le fichier `.env` n'est pas versionné : chaque personne a le sien. Les valeurs fournies dans `.env.example` fonctionnent telles quelles avec le `compose.yaml` (base de données, port, secret applicatif, clés JWT).
+
+### 4. Démarrer les conteneurs
 
 ```bash
 docker compose up -d
 ```
 
-### 4. Initialiser la base de données
+La première fois, Docker construit l'image PHP : cela peut prendre quelques minutes. Seuls les conteneurs `php` et `database` démarrent ; l'application attend que PostgreSQL soit prêt avant de se lancer.
+
+### 5. Installer les dépendances PHP
+
+```bash
+docker compose exec php composer install
+```
+
+Le dossier `vendor/` n'est pas versionné. Sans cette commande, l'application renvoie une erreur 500. Composer installe aussi les assets JavaScript (Stimulus, Turbo) via `importmap:install`.
+
+### 6. Générer les clés JWT
+
+```bash
+docker compose exec php php bin/console lexik:jwt:generate-keypair
+```
+
+Les fichiers `config/jwt/private.pem` et `public.pem` sont des secrets : ils ne sont pas versionnés. La commande ne pose aucune question, car `JWT_PASSPHRASE` est vide dans `.env.example`.
+
+### 7. Initialiser la base de données
 
 ```bash
 # Créer la base de données si elle n'existe pas encore
@@ -63,13 +98,52 @@ docker compose exec php php bin/console doctrine:database:create --if-not-exists
 docker compose exec php php bin/console doctrine:migrations:migrate --no-interaction
 ```
 
+### 8. Charger les données de démonstration
+
+```bash
+docker compose exec php php bin/console doctrine:fixtures:load --group=demo --no-interaction
+```
+
+Les migrations créent le schéma mais **aucune donnée** : sans cette étape, il n'y a aucun compte pour se connecter. Le groupe `demo` charge un jeu complet (dépôts, véhicules, adhérents, tournées).
+
+Comptes disponibles (mot de passe : `test`) :
+
+| Compte | Email | Rôle |
+|---|---|---|
+| Administrateur | `prof@cocagne.fr` | `ROLE_ADMIN` |
+| Employé | `employe@cocagne.fr` | `ROLE_USER` |
+| Client | `client@cocagne.fr` | `ROLE_USER` |
+
+### 9. Ouvrir l'application
+
+Rendez-vous sur **http://localhost:8090** et connectez-vous avec `prof@cocagne.fr` / `test`.
+
 ---
 
 ## Accès aux services
 
 - **Application web :** http://localhost:8090
 - **Documentation API (Swagger) :** http://localhost:8090/api/doc
-- **Gestion BDD (Adminer / pgAdmin) :** http://localhost:8091 ou http://localhost:5050 *(voir ports exacts et identifiants dans le `.env`)*
+- **Page Documentation :** http://localhost:8090/documentation-api
+- **pgAdmin :** http://localhost:8091 — uniquement si le profil `db-tools` est démarré
+
+### Services optionnels (profils Docker Compose)
+
+| Profil | Service | Commande |
+|---|---|---|
+| `db-tools` | pgAdmin, port 8091 | `docker compose --profile db-tools up -d` |
+| `local-routing` | Serveur OSRM local, port 5000 | `docker compose --profile local-routing up -d` |
+| `mail` | Mailpit, interface 8025 | `docker compose --profile mail up -d` |
+
+Par défaut, le calcul d'itinéraire utilise le serveur OSRM public défini par `OSRM_URL` dans `.env` (`https://router.project-osrm.org`). Le profil `local-routing` ne sert que si l'on veut un serveur OSRM local : il faut alors fournir le fichier `osrm-data/lorraine-latest.osrm` et mettre `OSRM_URL=http://osrm:5000`.
+
+### Dépannage
+
+- **Erreur 500 au premier lancement :** vérifier que `.env` existe et que `composer install` a été exécuté.
+- **`Environment variable not found: OSRM_URL` :** le `.env` a été créé avant l'ajout de la variable ; refaire `cp .env.example .env` ou ajouter `OSRM_URL=https://router.project-osrm.org`.
+- **Connexion impossible :** vérifier que `doctrine:fixtures:load --group=demo` a bien été lancé.
+- **Voir les logs :** `docker compose logs -f php`
+- **Vider le cache :** `docker compose exec php php bin/console cache:clear`
 
 
 ## Utilisation de l'API
