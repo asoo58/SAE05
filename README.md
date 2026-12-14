@@ -1,190 +1,324 @@
-# SAÉ 05 — Réseau Cocagne
+# SAÉ 5 — Les Jardins de Cocagne
 
-Projet universitaire réalisé dans le cadre de la SAÉ 05 (BUT Informatique).  
-Application web développée sous **Symfony 7** et conteneurisée avec **Docker Compose** (serveur PHP 8.4, base de données PostgreSQL et interface pgAdmin / Adminer).
+Application web développée avec **Symfony 8.1** (**PHP 8.4**), **PostgreSQL 16** avec l'extension **`pgvector`** et conteneurisée avec **Docker Compose**.
 
----
-
-## Équipe de développement
+## Équipe
 
 - **Alyssia Frey**
 - **Asya Elik**
 
 ---
 
-## Fonctionnalités & Sujets couverts
+## Organisation des branches Git
 
-- **Logistique des tournées (Sujet B) :** Outil de planification et d'optimisation des tournées selon les paniers à livrer, la capacité des dépôts et les camionnettes disponibles.
-- **Carte des livraisons (Sujet B) :** Visualisation cartographique interactive et tracé dynamique des itinéraires de livraison en fonction des points de collecte sélectionnés.
-- **Gestion des recettes (Sujet C) :** Module d'administration et de consultation de fiches recettes culinaires avec moteur de recherche textuel.
-- **API REST Sécurisée :** Interface de programmation (CRUD) protégée par authentification JWT (JSON Web Token) et documentée dynamiquement via Swagger/OpenAPI.
-
----
-
-## Stack technique
-
-- **Langage / Framework :** PHP 8.4, Symfony 7, Twig
-- **Sécurité & API :** LexikJWTAuthenticationBundle, NelmioApiDocBundle (Swagger)
-- **Base de données :** PostgreSQL 16
-- **Administration BDD :** pgAdmin 4 / Adminer (avec persistance des données)
-- **Conteneurisation :** Docker & Docker Compose
+| Branche | Rôle |
+| --- | --- |
+| `main` | **Branche principale fonctionnelle (branche évaluée)** : contient uniquement du code stable et prêt à démarrer. Chaque push sur `main` exécute la CI (`.github/workflows/ci.yml`) et publie l'image Docker de production sur GitHub Container Registry (`.github/workflows/docker-publish.yml`). |
+| `dev` | **Branche de développement en cours** : regroupe les fonctionnalités en cours d'intégration avant validation et fusion vers `main`. |
 
 ---
 
-## Démarrage rapide
+## Variables de ports (`.env.example` / `.env`)
 
-### 1. Prérequis
+Pour éviter toute collision de ports sur la machine de test, **100 % des ports exposés sur l'hôte** par `compose.yaml`, `compose.override.yaml` et `compose.prod.yaml` sont configurables dans `.env` (modèle dans `.env.example`) :
 
-- [Docker Desktop](https://www.docker.com/products/docker-desktop/) installé et démarré.
-- [Git](https://git-scm.com/) installé.
-- Les ports **8090** (application) et **5432** (PostgreSQL) libres.
+| Variable `.env` | Port hôte par défaut | Port conteneur | Service Docker | Mode(s) |
+| --- | --- | --- | --- | --- |
+| `APP_PORT` | `8090` | `8080` | `php` (Application Symfony 8.1) | Dev & Prod |
+| `DB_PORT` | `5432` | `5432` | `database` (`pgvector/pgvector:pg16`) | Dev & Prod |
+| `APP_DB_ADMIN_PORT` | `8091` | `80` | `db_admin` (`dpage/pgadmin4:latest`) | Dev (et Prod via `--profile tools`) |
+| `OSRM_PORT` | `5000` | `5000` | `osrm` (`ghcr.io/project-osrm/osrm-backend`) | Dev (et Prod via `--profile osrm`) |
+| `MAILER_SMTP_PORT` | `1025` | `1025` | `mailer` (`axllent/mailpit`, SMTP) | Dev (`compose.override.yaml`) |
+| `MAILER_UI_PORT` | `8025` | `8025` | `mailer` (`axllent/mailpit`, interface web) | Dev (`compose.override.yaml`) |
+
+> **Remarque importante** : `DB_PORT` modifie uniquement le port exposé sur votre machine hôte. Sur le réseau interne Docker, PostgreSQL écoute toujours sur le port `5432`, donc `DATABASE_URL` reste automatiquement fonctionnelle même si vous changez `DB_PORT` (ex. `DB_PORT=5433`).
 
 ---
 
-### 2. Cloner le projet
+## Prérequis
+
+- [Git](https://git-scm.com/)
+- [Docker](https://www.docker.com/) et **Docker Compose v2** (démarré)
+
+---
+
+## Configuration 1 : Mode développement (avec les fichiers sources locaux)
+
+Cette configuration monte les sources locales dans le conteneur `php` (cible `dev` du `Dockerfile` multi-stage) via `compose.yaml` + `compose.override.yaml`.
+
+### 1. Cloner le dépôt (branche `main`)
 
 ```bash
-git clone -b tournees https://github.com/asoo58/SAE05.git
+git clone https://github.com/asoo58/SAE05.git
 cd SAE05
+git checkout main
 ```
 
-> La branche **`tournees`** contient la version à jour du projet. Si elle a été fusionnée dans `main`, le `-b tournees` n'est plus nécessaire.
+### 2. Configurer l'environnement (`.env`)
 
-### 3. Créer le fichier de configuration
+Copiez le fichier modèle `.env.example` vers `.env` :
 
 ```bash
 cp .env.example .env
 ```
 
-Sous Windows (PowerShell) :
+Adaptez si besoin les ports (tableau ci-dessus) et les identifiants dans `.env` (`POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_DB`, `JWT_PASSPHRASE`, `APP_SECRET`, etc.).
 
-```powershell
-Copy-Item .env.example .env
-```
+### 3. Démarrer les conteneurs Docker
 
-Le fichier `.env` n'est pas versionné : chaque personne a le sien. Les valeurs fournies dans `.env.example` fonctionnent telles quelles avec le `compose.yaml` (base de données, port, secret applicatif, clés JWT).
+#### Option A — Démarrage complet (avec le routage OSRM)
 
-### 4. Démarrer les conteneurs
+Le dossier `osrm-data/` étant ignoré par Git, préparez une première fois le graphe routier `lorraine-latest.osrm` (algorithme MLD) :
 
 ```bash
-docker compose up -d
+mkdir -p osrm-data
+curl -L -o osrm-data/lorraine-latest.osm.pbf https://download.geofabrik.de/europe/france/lorraine-latest.osm.pbf
+
+docker run --rm -t -v "${PWD}/osrm-data:/data" ghcr.io/project-osrm/osrm-backend osrm-extract -p /opt/car.lua /data/lorraine-latest.osm.pbf
+docker run --rm -t -v "${PWD}/osrm-data:/data" ghcr.io/project-osrm/osrm-backend osrm-partition /data/lorraine-latest.osrm
+docker run --rm -t -v "${PWD}/osrm-data:/data" ghcr.io/project-osrm/osrm-backend osrm-customize /data/lorraine-latest.osrm
 ```
 
-La première fois, Docker construit l'image PHP : cela peut prendre quelques minutes. Seuls les conteneurs `php` et `database` démarrent ; l'application attend que PostgreSQL soit prêt avant de se lancer.
-
-### 5. Installer les dépendances PHP
+Puis démarrez tous les services :
 
 ```bash
+docker compose up -d --build
+```
+
+#### Option B — Démarrage ciblé sans OSRM
+
+Si `./osrm-data/lorraine-latest.osrm` n'est pas présent sur la machine de test, démarrez uniquement l'application, la base de données, pgAdmin et Mailpit :
+
+```bash
+docker compose up -d --build php database db_admin mailer
+```
+
+*(Le routage OSRM reste disponible via le serveur public `https://router.project-osrm.org` configuré par défaut dans `.env.example` ; le service Docker local reste optionnel.)*
+
+### 4. Installer les dépendances PHP et générer les clés JWT
+
+```bash
+# Installer les dépendances Composer dans le conteneur php
 docker compose exec php composer install
+
+# Générer la paire de clés RSA pour l'API JWT (config/jwt/private.pem et public.pem)
+docker compose exec php php bin/console lexik:jwt:generate-keypair --skip-if-exists
 ```
 
-Le dossier `vendor/` n'est pas versionné. Sans cette commande, l'application renvoie une erreur 500. Composer installe aussi les assets JavaScript (Stimulus, Turbo) via `importmap:install`.
-
-### 6. Générer les clés JWT
-
-```bash
-docker compose exec php php bin/console lexik:jwt:generate-keypair
-```
-
-Les fichiers `config/jwt/private.pem` et `public.pem` sont des secrets : ils ne sont pas versionnés. La commande ne pose aucune question, car `JWT_PASSPHRASE` est vide dans `.env.example`.
-
-### 7. Initialiser la base de données
+### 5. Exécuter les migrations Doctrine
 
 ```bash
 # Créer la base de données si elle n'existe pas encore
 docker compose exec php php bin/console doctrine:database:create --if-not-exists
 
-# Appliquer les migrations de schéma
+# Appliquer toutes les migrations
 docker compose exec php php bin/console doctrine:migrations:migrate --no-interaction
 ```
 
-### 8. Charger les données de démonstration
+### 6. Charger les fixtures, indexer les recettes et vider le cache
 
 ```bash
-docker compose exec php php bin/console doctrine:fixtures:load --group=demo --no-interaction
+# Charger les fixtures Doctrine (structure, utilisateurs, dépôts, véhicules, abonnements, recettes, tournées)
+docker compose exec php php bin/console doctrine:fixtures:load --no-interaction
+
+# Calculer et mettre à jour les index de recherche des recettes (tsvector + pgvector 768 dimensions)
+docker compose exec php php bin/console app:recettes:indexer
+
+# Vider le cache Symfony
+docker compose exec php php bin/console cache:clear
 ```
-
-Les migrations créent le schéma mais **aucune donnée** : sans cette étape, il n'y a aucun compte pour se connecter. Le groupe `demo` charge un jeu complet (dépôts, véhicules, adhérents, tournées).
-
-Comptes disponibles (mot de passe : `test`) :
-
-| Compte | Email | Rôle |
-|---|---|---|
-| Administrateur | `prof@cocagne.fr` | `ROLE_ADMIN` |
-| Employé | `employe@cocagne.fr` | `ROLE_USER` |
-| Client | `client@cocagne.fr` | `ROLE_USER` |
-
-### 9. Ouvrir l'application
-
-Rendez-vous sur **http://localhost:8090** et connectez-vous avec `prof@cocagne.fr` / `test`.
 
 ---
 
-## Accès aux services
+## Configuration 2 : Mode production (image Docker construite par workflow, sans build local)
 
-- **Application web :** http://localhost:8090
-- **Documentation API (Swagger) :** http://localhost:8090/api/doc
-- **Page Documentation :** http://localhost:8090/documentation-api
-- **pgAdmin :** http://localhost:8091 — uniquement si le profil `db-tools` est démarré
+Cette configuration utilise `compose.prod.yaml` et l'image préconstruite publiée sur **GitHub Container Registry** (`ghcr.io/asoo58/sae05:latest`) par le workflow `.github/workflows/docker-publish.yml` : **aucune directive `build:` ni aucun montage de fichiers sources locaux** n'est utilisé.
 
-### Services optionnels (profils Docker Compose)
+L'image de production embarque déjà :
+- le code source applicatif,
+- les dépendances Composer (`--no-dev --optimize-autoloader`),
+- les assets compilés (`importmap:install`, `assets:install`, `asset-map:compile`),
+- le cache Symfony préchauffé en environnement `prod` (`APP_ENV=prod`, `APP_DEBUG=0`).
 
-| Profil | Service | Commande |
-|---|---|---|
-| `db-tools` | pgAdmin, port 8091 | `docker compose --profile db-tools up -d` |
-| `local-routing` | Serveur OSRM local, port 5000 | `docker compose --profile local-routing up -d` |
-| `mail` | Mailpit, interface 8025 | `docker compose --profile mail up -d` |
+### 1. Configurer `.env`
 
-Par défaut, le calcul d'itinéraire utilise le serveur OSRM public défini par `OSRM_URL` dans `.env` (`https://router.project-osrm.org`). Le profil `local-routing` ne sert que si l'on veut un serveur OSRM local : il faut alors fournir le fichier `osrm-data/lorraine-latest.osrm` et mettre `OSRM_URL=http://osrm:5000`.
-
-### Dépannage
-
-- **Erreur 500 au premier lancement :** vérifier que `.env` existe et que `composer install` a été exécuté.
-- **`Environment variable not found: OSRM_URL` :** le `.env` a été créé avant l'ajout de la variable ; refaire `cp .env.example .env` ou ajouter `OSRM_URL=https://router.project-osrm.org`.
-- **Connexion impossible :** vérifier que `doctrine:fixtures:load --group=demo` a bien été lancé.
-- **Voir les logs :** `docker compose logs -f php`
-- **Vider le cache :** `docker compose exec php php bin/console cache:clear`
-
-
-## Utilisation de l'API
-
-L'API est sécurisée par **JWT (JSON Web Token)**.  
-Avant de pouvoir interroger les différentes routes CRUD (`/api/...`), il est nécessaire de générer un token d'authentification.
-
-### 1. Générer un token JWT
-
-#### Option 1 : Avec Postman
-
-Envoyez une requête `POST` sur la route d'authentification :
-
-- **Endpoint :** `POST http://localhost:8090/api/login_check`
-- **En-tête :** `Content-Type: application/json`
-- **Corps de la requête (JSON) :**
-
-```json
-{
-  "username": "prof@cocagne.fr",
-  "password": "test"
-}
+```bash
+cp .env.example .env
 ```
 
-#### Option 2 : Directement sur le site
+Dans `.env`, vérifiez au minimum :
+- les ports souhaités (`APP_PORT`, `DB_PORT`, etc.),
+- les secrets de production (`APP_SECRET`, `POSTGRES_PASSWORD`, `JWT_PASSPHRASE`),
+- l'image cible : `APP_IMAGE=ghcr.io/asoo58/sae05:latest` (valeur par défaut).
 
-Allez dans la section **Authentification** sur la documentation de l'API et générez un token avec les identifiants ci-dessus.
+> **Note GHCR** : le package `ghcr.io/asoo58/sae05` doit être configuré en visibilité **Public** dans GitHub Packages pour permettre `docker compose -f compose.prod.yaml pull` sans authentification préalable.
 
-Dans les deux cas, la réponse renvoie un objet JSON contenant votre `token`.
+### 2. Télécharger l'image et démarrer la stack (sans build)
 
-### 2. S'authentifier sur Swagger
-
-1. Ouvrez la documentation interactive : [http://localhost:8090/documentation-api](http://localhost:8090/documentation-api).
-2. Cliquez sur le bouton **Authorize** (en haut à droite).
-3. Collez le token récupéré à l'étape précédente et validez.
-4. Vous pouvez maintenant tester l'ensemble des routes protégées de l'API directement depuis l'interface.
-
-### 3. Utilisation via un client externe (Postman, Insomnia, cURL)
-
-Pour chaque appel vers une route protégée, ajoutez l'en-tête HTTP suivant :
-
-```http
-Authorization: Bearer <votre_token_jwt>
+```bash
+docker compose -f compose.prod.yaml pull && docker compose -f compose.prod.yaml up -d
 ```
+
+Services optionnels en mode production (au besoin) :
+- Avec **pgAdmin 4** : `docker compose -f compose.prod.yaml --profile tools up -d`
+- Avec **OSRM** (si `./osrm-data/lorraine-latest.osrm` est préparé) : `docker compose -f compose.prod.yaml --profile osrm up -d`
+
+### 3. Initialiser la base de données et les clés JWT
+
+```bash
+# Générer la paire de clés RSA pour l'API JWT (stockée dans le volume Docker persistant jwt_keys)
+docker compose -f compose.prod.yaml exec php php bin/console lexik:jwt:generate-keypair --skip-if-exists
+
+# Créer la base de données si besoin et exécuter les migrations Doctrine
+docker compose -f compose.prod.yaml exec php php bin/console doctrine:database:create --if-not-exists
+docker compose -f compose.prod.yaml exec php php bin/console doctrine:migrations:migrate --no-interaction
+```
+
+### 4. Charger les données de démonstration et indexer les recettes
+
+> **À noter concernant les fixtures en production** : l'image de production étant construite avec `composer install --no-dev`, `doctrine/doctrine-fixtures-bundle` (dépendance de développement) n'y est pas embarqué.
+
+Pour peupler la base en production :
+- Importez votre script SQL de démonstration directement dans PostgreSQL (`psql` ou via **pgAdmin 4** lancé avec `--profile tools` sur `http://localhost:${APP_DB_ADMIN_PORT}`) :
+  ```bash
+  docker compose -f compose.prod.yaml exec -T database psql -U "${POSTGRES_USER:-app_user}" -d "${POSTGRES_DB:-app_db}" < chemin/vers/jeu_de_donnees.sql
+  ```
+- *(Ou, si vous avez initialisé les fixtures en mode dev, exportez la base avec `pg_dump` et importez-la en prod.)*
+- Une fois les données chargées, exécutez l'indexation des recettes (si le module de commande est présent sur la branche) :
+  ```bash
+  docker compose -f compose.prod.yaml exec php php bin/console app:recettes:indexer
+  ```
+
+---
+
+## Fonctionnalités et accès
+
+### URLs d'accès dynamiques
+
+Les ports ci-dessous correspondent aux variables définies dans `.env` (valeurs par défaut entre parenthèses) :
+
+| Page / Service | URL (variable de port) | URL par défaut |
+| --- | --- | --- |
+| Accueil | `http://localhost:${APP_PORT}` | http://localhost:8090 |
+| Carte de livraison interactive | `http://localhost:${APP_PORT}/carte-livraison` | http://localhost:8090/carte-livraison |
+| Module Recettes | `http://localhost:${APP_PORT}/recettes` | http://localhost:8090/recettes |
+| Formulaire de contact | `http://localhost:${APP_PORT}/contact` | http://localhost:8090/contact |
+| Mentions légales | `http://localhost:${APP_PORT}/mentions-legales` | http://localhost:8090/mentions-legales |
+| Documentation API (page intégrée) | `http://localhost:${APP_PORT}/documentation-api` | http://localhost:8090/documentation-api |
+| Swagger UI (`nelmio/api-doc-bundle`) | `http://localhost:${APP_PORT}/api/doc` | http://localhost:8090/api/doc |
+| Spécification OpenAPI (JSON) | `http://localhost:${APP_PORT}/api/doc.json` | http://localhost:8090/api/doc.json |
+| pgAdmin 4 | `http://localhost:${APP_DB_ADMIN_PORT}` | http://localhost:8091 |
+| Serveur OSRM | `http://localhost:${OSRM_PORT}` | http://localhost:5000 |
+| Mailpit Web UI (dev uniquement) | `http://localhost:${MAILER_UI_PORT}` | http://localhost:8025 |
+
+### Aperçu des modules
+
+- **Accueil et pages institutionnelles** (`/`, `/contact`, `/mentions-legales`) : présentation de la plateforme et prise de contact.
+- **Carte de livraison interactive** (`/carte-livraison`) :
+  - Visualisation cartographique des dépôts et des tournées avec **Leaflet**.
+  - Calcul d'itinéraire routier via **OSRM** (`/carte-livraison/calculer-itineraire`).
+  - Optimisation automatique de l'ordre des dépôts (glouton plus proche voisin + amélioration locale 2-opt via `/carte-livraison/optimiser`).
+  - Prévisualisation de la feuille de route (`/carte-livraison/feuille-de-route`) avec planning, onglets et enregistrement de la dernière tournée en session.
+- **Module Recettes** (`/recettes`) :
+  - CRUD complet (`/recettes/nouvelle`, `/recettes/{id}`, `/recettes/{id}/modifier`, `/recettes/{id}/supprimer`).
+  - Recherche combinée textuelle PostgreSQL (`tsvector`) et sémantique (`pgvector`, vecteurs de **768 dimensions**), alimentée par `php bin/console app:recettes:indexer`.
+  - Filtrage par panier / produit et par saison, partage national entre structures, checklist interactive d'ingrédients et ajustement dynamique des quantités.
+- **API REST & Documentation** (`/api/...`, `/api/doc`, `/documentation-api`) :
+  - Documentation interactive générée avec **`nelmio/api-doc-bundle`**.
+  - Toutes les routes `/api/*` (hors `/api/login_check` et `/api/doc`) sont sécurisées par **JWT**.
+- **Fiches ADR & documentation projet** :
+  - Décisions d'architecture documentées dans `document/fiche_adr/` (`adr01.md` à `adr09.md`).
+  - Compte-rendu API disponible dans `document/compte_rendu_api.md`.
+
+### Authentification sur l'API REST (JWT)
+
+1. Récupérez un jeton via `POST http://localhost:${APP_PORT}/api/login_check` (`Content-Type: application/json`) :
+   ```json
+   {
+     "username": "prof@cocagne.fr",
+     "password": "test"
+   }
+   ```
+2. Copiez la valeur du champ `token`.
+3. Dans Swagger UI (`http://localhost:${APP_PORT}/api/doc` ou `/documentation-api`), cliquez sur **Authorize** et saisissez le token (ou passez l'en-tête `Authorization: Bearer <token>` dans votre client HTTP).
+
+---
+
+## Identifiants de test
+
+### Comptes applicatifs et API (chargés via `src/DataFixtures/AppFixtures.php`)
+
+| Rôle | Email (`username`) | Mot de passe |
+| --- | --- | --- |
+| Administrateur (`ROLE_ADMIN`) | `prof@cocagne.fr` | `test` |
+| Employé (`ROLE_USER`) | `employe@cocagne.fr` | `test` |
+| Adhérent (`ROLE_USER`) | `client@cocagne.fr` | `test` |
+
+*(9 autres comptes adhérents sont également créés par `AppFixtures`, tous avec le mot de passe `test`.)*
+
+### pgAdmin 4
+
+Connectez-vous sur `http://localhost:${APP_DB_ADMIN_PORT}` (par défaut `http://localhost:8091`) avec `POSTGRES_EMAIL` et `POSTGRES_PASSWORD` définis dans `.env` (par défaut : `admin@example.com` / `change_this_password`). Pour enregistrer le serveur PostgreSQL dans pgAdmin, utilisez l'hôte `database`, le port `5432` et les identifiants `POSTGRES_USER` / `POSTGRES_PASSWORD`.
+
+---
+
+## Commandes courantes et tests (mode développement)
+
+```bash
+# Démarrer / arrêter la stack de développement
+docker compose up -d
+docker compose down
+
+# Démarrer / arrêter la stack de production
+docker compose -f compose.prod.yaml up -d
+docker compose -f compose.prod.yaml down
+
+# Valider la syntaxe et la résolution des ports des fichiers Compose
+docker compose config
+docker compose -f compose.prod.yaml config
+
+# Lancer la suite de tests PHPUnit (mode dev)
+docker compose exec php php bin/phpunit
+
+# Contrôles de syntaxe Symfony (mode dev)
+docker compose exec php php bin/console lint:yaml config --parse-tags --env=test
+docker compose exec php php bin/console lint:twig templates --env=test
+docker compose exec php php bin/console lint:container --env=test
+```
+
+---
+
+## Dépannage rapide
+
+### Erreur PostgreSQL `FATAL: sorry, too many clients already`
+
+Ce blocage survient fréquemment lorsque plusieurs onglets ou requêtes restent ouverts dans **pgAdmin 4** en parallèle des connexions Symfony :
+
+1. Fermez les onglets et sessions inutilisés dans pgAdmin 4 (ou redémarrez le conteneur `database` : `docker compose restart database` en dev, ou `docker compose -f compose.prod.yaml restart database` en prod).
+2. Si besoin, augmentez `max_connections` côté PostgreSQL (par exemple en ajoutant `command: postgres -c max_connections=200` au service `database`, puis en relançant le conteneur).
+
+### Erreurs lors des fixtures ou d'un import SQL
+
+Assurez-vous que **toutes les migrations Doctrine** ont bien été exécutées avant de charger les fixtures ou un script SQL :
+
+```bash
+docker compose exec php php bin/console doctrine:migrations:status
+docker compose exec php php bin/console doctrine:migrations:migrate --no-interaction
+```
+
+Si la recherche textuelle ou sémantique sur `/recettes` ne retourne aucun résultat après un import de données, relancez l'indexation :
+
+```bash
+docker compose exec php php bin/console app:recettes:indexer
+docker compose exec php php bin/console cache:clear
+```
+
+### Le conteneur `osrm` ne démarre pas ou boucle en erreur
+
+Le service `osrm` exige la présence des fichiers `./osrm-data/lorraine-latest.osrm*` générés localement. Si vous n'avez pas encore téléchargé/traité les données routières :
+
+- **En mode développement** : générez les fichiers OSRM avec les commandes de la [Configuration 1 — Option A](#option-a--démarrage-complet-avec-le-routage-osrm), ou démarrez uniquement les autres services :
+  ```bash
+  docker compose up -d php database db_admin mailer
+  ```
+- **En mode production** : `osrm` est placé sous le profil optionnel `osrm` et ne démarre pas par défaut avec `docker compose -f compose.prod.yaml up -d`. Activez-le uniquement une fois les données préparées via `docker compose -f compose.prod.yaml --profile osrm up -d`.
