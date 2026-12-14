@@ -1,4 +1,4 @@
-# SAÉ 05 — Réseau Cocagne
+# SAÉ 5 — Les Jardins de Cocagne
 
 Application web développée avec **Symfony 8.1** (**PHP 8.4**), **PostgreSQL 16** avec l'extension **`pgvector`** et conteneurisée avec **Docker Compose**.
 
