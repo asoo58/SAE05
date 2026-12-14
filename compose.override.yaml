@@ -1,17 +1,12 @@
-
 services:
-###> doctrine/doctrine-bundle ###
-  database:
-    ports:
-      - "5432"
-###< doctrine/doctrine-bundle ###
-
 ###> symfony/mailer ###
   mailer:
     image: axllent/mailpit
+    container_name: '${APP_NAME:-cocagne-app}-mailer'
+    restart: unless-stopped
     ports:
-      - "1025"
-      - "8025"
+      - '${MAILER_SMTP_PORT:-1025}:1025'
+      - '${MAILER_UI_PORT:-8025}:8025'
     environment:
       MP_SMTP_AUTH_ACCEPT_ANY: 1
       MP_SMTP_AUTH_ALLOW_INSECURE: 1
