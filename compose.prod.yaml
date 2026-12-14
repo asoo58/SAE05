@@ -1,0 +1,70 @@
+services:
+  php:
+    image: ${APP_IMAGE:-ghcr.io/asoo58/sae05:latest}
+    container_name: '${APP_NAME:-cocagne-app}-prod-server'
+    restart: unless-stopped
+    ports:
+      - '${APP_PORT:-8090}:8080'
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      APP_ENV: prod
+      APP_DEBUG: "0"
+      DATABASE_URL: "postgresql://${POSTGRES_USER:-app_user}:${POSTGRES_PASSWORD:-change_this_password}@database:5432/${POSTGRES_DB:-app_db}?serverVersion=16&charset=utf8"
+      OSRM_URL: '${OSRM_URL:-http://osrm:5000}'
+    volumes:
+      - jwt_keys:/app/config/jwt
+    depends_on:
+      database:
+        condition: service_healthy
+
+  database:
+    image: pgvector/pgvector:pg16
+    container_name: '${APP_NAME:-cocagne-app}-prod-db'
+    restart: unless-stopped
+    ports:
+      - '${DB_PORT:-5432}:5432'
+    environment:
+      POSTGRES_DB: '${POSTGRES_DB:-app_db}'
+      POSTGRES_USER: '${POSTGRES_USER:-app_user}'
+      POSTGRES_PASSWORD: '${POSTGRES_PASSWORD:-change_this_password}'
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -d ${POSTGRES_DB:-app_db} -U ${POSTGRES_USER:-app_user}"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+    volumes:
+      - database_prod_data:/var/lib/postgresql/data:rw
+
+  db_admin:
+    image: dpage/pgadmin4:latest
+    container_name: '${APP_NAME:-cocagne-app}-prod-db-admin'
+    profiles: ["tools"]
+    user: root
+    restart: unless-stopped
+    ports:
+      - '${APP_DB_ADMIN_PORT:-8091}:80'
+    environment:
+      PGADMIN_DEFAULT_EMAIL: '${POSTGRES_EMAIL:-admin@example.com}'
+      PGADMIN_DEFAULT_PASSWORD: '${POSTGRES_PASSWORD:-change_this_password}'
+    volumes:
+      - pgadmin_prod_data:/var/lib/pgadmin
+    depends_on:
+      database:
+        condition: service_healthy
+
+  osrm:
+    image: ghcr.io/project-osrm/osrm-backend
+    container_name: '${APP_NAME:-cocagne-app}-prod-osrm'
+    profiles: ["osrm"]
+    ports:
+      - '${OSRM_PORT:-5000}:5000'
+    volumes:
+      - ./osrm-data:/data
+    command: osrm-routed --algorithm mld /data/lorraine-latest.osrm
+
+volumes:
+  database_prod_data:
+  pgadmin_prod_data:
+  jwt_keys:
