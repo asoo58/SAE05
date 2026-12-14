@@ -1,0 +1,13 @@
+.git
+.github
+.env
+.env.local
+.env.*.local
+.phpunit.cache
+config/jwt/*.pem
+osrm-data
+public/assets
+public/bundles
+assets/vendor
+var
+vendor
