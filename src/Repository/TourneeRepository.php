@@ -16,6 +16,18 @@ class TourneeRepository extends ServiceEntityRepository
         parent::__construct($registry, Tournee::class);
     }
 
+    /** @return Tournee[] */
+    public function findAllWithStops(): array
+    {
+        return $this->createQueryBuilder('t')
+            ->leftJoin('t.etapeTournees', 'e')->addSelect('e')
+            ->leftJoin('e.depot', 'd')->addSelect('d')
+            ->orderBy('t.nom', 'ASC')
+            ->addOrderBy('e.ordrePassage', 'ASC')
+            ->getQuery()
+            ->getResult();
+    }
+
 //    /**
 //     * @return Tournee[] Returns an array of Tournee objects
 //     */

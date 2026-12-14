@@ -7,10 +7,15 @@ export default class extends Controller {
         depart: Object,
         urlCalcul: String,
         urlOptimiser: String,
+        urlEnregistrer: String,
     };
 
     static targets = [
+        'barreOnglets',
+        'ongletCreation',
+        'ongletListe',
         'vuePlanification',
+        'vueListe',
         'vueVisualisation',
         'inputNom',
         'inputCode',
@@ -47,11 +52,47 @@ export default class extends Controller {
         this.coucheContour = null;
         this.coucheItineraire = null;
         this.indexEnDeplacement = null;
+        this.tourneeId = null;
 
         this.mettreAJourCapacitePlanif();
+
+        // Ouvre l'onglet des tournées si on arrive via #tournees, y compris
+        // quand le lien "Voir mes tournées" est cliqué depuis la même page :
+        // le navigateur ne recharge alors pas la page, il change juste le hash.
+        this.surChangementHash = () => {
+            if (window.location.hash === '#tournees') {
+                this.afficherOngletListe();
+            }
+        };
+        window.addEventListener('hashchange', this.surChangementHash);
+
+        this.surChangementHash();
+    }
+
+    afficherOngletCreation() {
+        this.vueListeTarget.classList.add('est-cache');
+        this.vueVisualisationTarget.classList.add('est-cache');
+        this.vuePlanificationTarget.classList.remove('est-cache');
+        this.barreOngletsTarget.classList.remove('est-cache');
+        this.ongletCreationTarget.classList.add('actif');
+        this.ongletListeTarget.classList.remove('actif');
+    }
+
+    afficherOngletListe() {
+        this.vuePlanificationTarget.classList.add('est-cache');
+        this.vueVisualisationTarget.classList.add('est-cache');
+        this.vueListeTarget.classList.remove('est-cache');
+        this.barreOngletsTarget.classList.remove('est-cache');
+        this.ongletCreationTarget.classList.remove('actif');
+        this.ongletListeTarget.classList.add('actif');
     }
 
     disconnect() {
+        if (this.surChangementHash) {
+            window.removeEventListener('hashchange', this.surChangementHash);
+            this.surChangementHash = null;
+        }
+
         if (this.carte) {
             this.carte.remove();
             this.carte = null;
@@ -99,12 +140,22 @@ export default class extends Controller {
         const capaciteMax = this.obtenirCapaciteVehicule();
         const totalPaniers = selection.reduce((somme, item) => somme + item.nb_paniers, 0);
         const pourcentage = capaciteMax > 0 ? Math.round((totalPaniers / capaciteMax) * 100) : 0;
+        const capaciteDepassee = capaciteMax > 0 && totalPaniers > capaciteMax;
+        const depotDepasse = selection.find((item) => item.nb_paniers > item.capacite_max);
 
         this.badgeNbSelectionnesTarget.textContent = `${selection.length} sélectionné(s)`;
-        this.texteCapacitePlanifTarget.textContent = `${totalPaniers} / ${capaciteMax} paniers (${pourcentage}%)`;
+
+        if (capaciteDepassee) {
+            this.texteCapacitePlanifTarget.textContent = `Capacité dépassée : ${totalPaniers} / ${capaciteMax} paniers (${pourcentage}%)`;
+        } else if (depotDepasse) {
+            this.texteCapacitePlanifTarget.textContent = `Capacité du dépôt dépassée : ${depotDepasse.nom} (${depotDepasse.nb_paniers} / ${depotDepasse.capacite_max} paniers)`;
+        } else {
+            this.texteCapacitePlanifTarget.textContent = `${totalPaniers} / ${capaciteMax} paniers (${pourcentage}%)`;
+        }
+
         this.barreCapacitePlanifTarget.style.width = `${Math.min(100, pourcentage)}%`;
 
-        if (capaciteMax > 0 && totalPaniers > capaciteMax) {
+        if (capaciteDepassee || depotDepasse) {
             this.barreCapacitePlanifTarget.style.backgroundColor = '#c62828';
         } else if (pourcentage >= 85) {
             this.barreCapacitePlanifTarget.style.backgroundColor = '#ed6c02';
@@ -112,12 +163,19 @@ export default class extends Controller {
             this.barreCapacitePlanifTarget.style.backgroundColor = '#2e7d32';
         }
 
-        this.boutonCreerTarget.disabled = selection.length === 0;
+        this.boutonCreerTarget.disabled =
+            selection.length === 0 || capaciteDepassee || Boolean(depotDepasse);
     }
 
     async creerEtTracer() {
         const selection = this.lireSelectionDepuisTableau();
-        if (selection.length === 0) {
+        const capaciteMax = this.obtenirCapaciteVehicule();
+        const totalPaniers = selection.reduce((somme, item) => somme + item.nb_paniers, 0);
+        const capaciteDepassee = capaciteMax > 0 && totalPaniers > capaciteMax;
+        const depotDepasse = selection.some((item) => item.nb_paniers > item.capacite_max);
+
+        if (selection.length === 0 || capaciteDepassee || depotDepasse) {
+            this.mettreAJourCapacitePlanif();
             return;
         }
 
@@ -127,6 +185,8 @@ export default class extends Controller {
 
         // Bascule vers la vue 2
         this.vuePlanificationTarget.classList.add('est-cache');
+        this.vueListeTarget.classList.add('est-cache');
+        this.barreOngletsTarget.classList.add('est-cache');
         this.vueVisualisationTarget.classList.remove('est-cache');
         this.banniereSuccesTarget.classList.remove('est-cache');
 
@@ -148,11 +208,68 @@ export default class extends Controller {
 
         this.afficherListeArrets();
         await this.recalculerItineraire(true);
+        const enregistree = await this.enregistrerTournee();
+        if (!enregistree) {
+            this.visuStatutOrdreTarget.textContent = this.erreurEnregistrement || 'La tournée n’a pas pu être enregistrée';
+            return;
+        }
+    }
+
+    async enregistrerTournee() {
+        const optionVehicule = this.selectVehiculeTarget.selectedOptions[0];
+        const nom = this.inputNomTarget.value.trim() || 'Nouvelle tournée';
+
+        try {
+            const reponse = await fetch(this.urlEnregistrerValue, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    id: this.tourneeId,
+                    nom,
+                    code: this.inputCodeTarget.value.trim() || 'T-01',
+                    couleur: this.inputCouleurTarget.value || '#2e7d32',
+                    jour_preparation: this.selectJourPrepTarget.value,
+                    jour_livraison: this.selectJourLivraisonTarget.value,
+                    vehicule_id: optionVehicule ? optionVehicule.value : null,
+                    arrets: this.arrets.map((arret, index) => ({
+                        id: arret.id,
+                        ordre: index + 1,
+                        heure: this.horaires[arret.id] || null,
+                    })),
+                }),
+            });
+
+            const texteReponse = await reponse.text();
+            let donnees = {};
+            try {
+                donnees = texteReponse ? JSON.parse(texteReponse) : {};
+            } catch (_) {
+                donnees = {};
+            }
+            if (!reponse.ok) {
+                throw new Error(donnees.erreur || texteReponse.slice(0, 240) || `Erreur HTTP ${reponse.status}`);
+            }
+
+            this.tourneeId = donnees.id;
+            this.erreurEnregistrement = null;
+
+            this.texteBanniereTarget.textContent = `La tournée "${nom}" a été enregistrée (${this.arrets.length} arrêt(s)). `;
+            const lien = document.createElement('a');
+            lien.href = donnees.url;
+            lien.textContent = 'Voir mes tournées';
+            lien.setAttribute('data-turbo', 'false');
+            lien.style.cssText = 'color: inherit; text-decoration: underline; font-weight: 600;';
+            this.texteBanniereTarget.appendChild(lien);
+            return true;
+        } catch (erreur) {
+            console.error(erreur);
+            this.erreurEnregistrement = `Échec de l’enregistrement : ${erreur.message}`;
+            return false;
+        }
     }
 
     retourPlanification() {
-        this.vueVisualisationTarget.classList.add('est-cache');
-        this.vuePlanificationTarget.classList.remove('est-cache');
+        this.afficherOngletCreation();
     }
 
     fermerBanniere() {
@@ -261,9 +378,19 @@ export default class extends Controller {
             });
 
             // Glisser-déposer (Drag & Drop)
-            carte.addEventListener('dragstart', () => {
+            carte.addEventListener('dragstart', (event) => {
                 this.indexEnDeplacement = index;
                 carte.classList.add('en-deplacement');
+                const apercu = carte.cloneNode(true);
+                apercu.classList.remove('en-deplacement');
+                apercu.style.width = `${carte.getBoundingClientRect().width}px`;
+                apercu.style.position = 'absolute';
+                apercu.style.top = '-1000px';
+                apercu.style.boxShadow = '0 12px 28px rgba(20, 45, 24, 0.3)';
+                document.body.appendChild(apercu);
+                event.dataTransfer.effectAllowed = 'move';
+                event.dataTransfer.setDragImage(apercu, 32, 24);
+                window.setTimeout(() => apercu.remove(), 0);
             });
             carte.addEventListener('dragend', () => {
                 carte.classList.remove('en-deplacement');
@@ -296,9 +423,19 @@ export default class extends Controller {
         const [element] = this.arrets.splice(ancienIndex, 1);
         this.arrets.splice(nouvelIndex, 0, element);
 
-        this.visuStatutOrdreTarget.textContent = 'Ordre modifié manuellement';
         this.afficherListeArrets();
-        await this.recalculerItineraire(false);
+        this.horaires = {};
+        this.visuStatutOrdreTarget.textContent = 'Calcul du trajet puis enregistrement...';
+
+        const itineraireCalcule = await this.recalculerItineraire(false);
+        if (!itineraireCalcule) {
+            this.horaires = {};
+        }
+
+        const enregistree = await this.enregistrerTournee();
+        this.visuStatutOrdreTarget.textContent = !enregistree
+            ? (this.erreurEnregistrement || 'Ordre non enregistre')
+            : (itineraireCalcule ? 'Ordre et horaires enregistres' : 'Ordre enregistre; tracé indisponible');
     }
 
     centrerSurDepart() {
@@ -370,17 +507,20 @@ export default class extends Controller {
                 `${heures} h ${String(mins).padStart(2, '0')} min` :
                 `${mins} min`;
 
-            if (afficherMessageCreation) {
+            if (afficherMessageCreation && !this.tourneeId) {
                 const nom = this.inputNomTarget.value.trim() || 'Tournée';
                 this.texteBanniereTarget.textContent = `La tournée "${nom}" a été calculée (${this.arrets.length + 1} arrêts, ${dist} km).`;
             }
+            return true;
         } catch (erreur) {
             console.error(erreur);
-            this.visuStatutOrdreTarget.textContent = 'Erreur calcul OSRM';
+            this.effacerTrace();
+            this.visuStatutOrdreTarget.textContent = 'Route routière indisponible';
+            return false;
         }
     }
 
-    dessinerTrace(geojson) {
+    effacerTrace() {
         if (this.coucheContour) {
             this.coucheContour.remove();
             this.coucheContour = null;
@@ -389,6 +529,10 @@ export default class extends Controller {
             this.coucheItineraire.remove();
             this.coucheItineraire = null;
         }
+    }
+
+    dessinerTrace(geojson) {
+        this.effacerTrace();
 
         if (!geojson || !Array.isArray(geojson.coordinates) || geojson.coordinates.length < 2) {
             return;
@@ -398,12 +542,17 @@ export default class extends Controller {
         const couleurTrace = this.inputCouleurTarget.value || '#86ef7d';
 
         // Fin contour foncé pour garder le tracé lisible même avec une couleur pastel
-        this.coucheContour = L.geoJSON(geojson, {
-            style: { color: '#1b4d20', weight: 7, opacity: 0.45 },
+        const points = geojson.coordinates.map(([lng, lat]) => [lat, lng]);
+        this.coucheContour = L.polyline(points, {
+            color: '#1b4d20',
+            weight: 7,
+            opacity: 0.45,
         }).addTo(this.carte);
 
-        this.coucheItineraire = L.geoJSON(geojson, {
-            style: { color: couleurTrace, weight: 5, opacity: 0.95 },
+        this.coucheItineraire = L.polyline(points, {
+            color: couleurTrace,
+            weight: 5,
+            opacity: 0.95,
         }).addTo(this.carte);
 
         const limites = this.coucheItineraire.getBounds();
@@ -436,13 +585,24 @@ export default class extends Controller {
 
             // Réordonne la liste selon le résultat 2-opt
             const parId = new Map(this.arrets.map((a) => [a.id, a]));
-            this.arrets = donnees.ids_depots
+            const nouvelOrdre = donnees.ids_depots
                 .map((id) => parId.get(id))
                 .filter((item) => item !== undefined);
+            if (nouvelOrdre.length !== this.arrets.length) {
+                throw new Error('L’ordre optimisé ne contient pas tous les arrêts sélectionnés.');
+            }
+            this.arrets = nouvelOrdre;
 
             this.visuStatutOrdreTarget.textContent = 'Ordre optimisé (2-opt)';
             this.afficherListeArrets();
-            await this.recalculerItineraire(false);
+            const itineraireCalcule = await this.recalculerItineraire(false);
+            if (!itineraireCalcule) {
+                this.horaires = {};
+            }
+            const enregistree = await this.enregistrerTournee();
+            if (!enregistree) {
+                this.visuStatutOrdreTarget.textContent = 'Ordre optimisé, mais non enregistré';
+            }
         } catch (erreur) {
             console.error(erreur);
             this.visuStatutOrdreTarget.textContent = 'Erreur optimisation';
@@ -458,6 +618,10 @@ export default class extends Controller {
             jour_preparation: this.selectJourPrepTarget.value,
             jour_livraison: this.selectJourLivraisonTarget.value,
             vehicule_nom: optionVehicule ? optionVehicule.textContent.trim() : 'Non affecté',
+            depart: {
+                nom: this.departValue.nom,
+                adresse: this.departValue.adresse,
+            },
             arrets: this.arrets.map((arret, index) => ({
                 ordre: index + 1,
                 id: arret.id,

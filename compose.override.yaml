@@ -4,6 +4,7 @@ services:
     image: axllent/mailpit
     container_name: '${APP_NAME:-cocagne-app}-mailer'
     restart: unless-stopped
+    profiles: ["mail"]
     ports:
       - '${MAILER_SMTP_PORT:-1025}:1025'
       - '${MAILER_UI_PORT:-8025}:8025'

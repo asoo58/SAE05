@@ -93,7 +93,7 @@ Si `./osrm-data/lorraine-latest.osrm` n'est pas présent sur la machine de test,
 docker compose up -d --build php database db_admin mailer
 ```
 
-*(Toutes les fonctionnalités restent disponibles, à l'exception du calcul et de l'optimisation d'itinéraires routiers OSRM sur la carte de livraison.)*
+*(Le routage OSRM reste disponible via le serveur public `https://router.project-osrm.org` configuré par défaut dans `.env.example` ; le service Docker local reste optionnel.)*
 
 ### 4. Installer les dépendances PHP et générer les clés JWT
 
@@ -218,7 +218,7 @@ Les ports ci-dessous correspondent aux variables définies dans `.env` (valeurs 
   - Visualisation cartographique des dépôts et des tournées avec **Leaflet**.
   - Calcul d'itinéraire routier via **OSRM** (`/carte-livraison/calculer-itineraire`).
   - Optimisation automatique de l'ordre des dépôts (glouton plus proche voisin + amélioration locale 2-opt via `/carte-livraison/optimiser`).
-  - Prévisualisation de la feuille de route (`/carte-livraison/feuille-de-route`) et téléchargement en **PDF** via **Dompdf** (`/carte-livraison/feuille-de-route/telecharger`).
+  - Prévisualisation de la feuille de route (`/carte-livraison/feuille-de-route`) avec planning, onglets et enregistrement de la dernière tournée en session.
 - **Module Recettes** (`/recettes`) :
   - CRUD complet (`/recettes/nouvelle`, `/recettes/{id}`, `/recettes/{id}/modifier`, `/recettes/{id}/supprimer`).
   - Recherche combinée textuelle PostgreSQL (`tsvector`) et sémantique (`pgvector`, vecteurs de **768 dimensions**), alimentée par `php bin/console app:recettes:indexer`.

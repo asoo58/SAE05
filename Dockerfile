@@ -17,6 +17,8 @@ WORKDIR /app
 
 EXPOSE 8080
 
+ENV PHP_CLI_SERVER_WORKERS=4
+
 # ==============================================================================
 # Stage 2 : Développement (fichiers sources locaux montés par volume)
 # ==============================================================================
