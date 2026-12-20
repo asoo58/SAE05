@@ -2,7 +2,9 @@
 
 namespace App\Controller;
 
+use App\Entity\Depot;
 use App\Entity\EtapeTournee;
+use App\Entity\Structure;
 use App\Entity\Tournee;
 use App\Repository\AbonnementRepository;
 use App\Repository\DepotRepository;
@@ -13,12 +15,19 @@ use App\Repository\VehiculeRepository;
 use App\Service\FeuilleDeRouteService;
 use App\Service\OsrmService;
 use Doctrine\ORM\EntityManagerInterface;
+use Dompdf\Dompdf;
+use Dompdf\Options;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
+use Symfony\Component\HttpFoundation\ResponseHeaderBag;
 use Symfony\Component\Routing\Attribute\Route;
 
+/**
+ * Gère le module logistique : consultation de la carte des dépôts, planification
+ * des tournées, calcul d'itinéraire OSRM, optimisation 2-opt et feuille de route PDF.
+ */
 #[Route('/carte-livraison')]
 final class CarteLivraisonController extends AbstractController
 {
@@ -29,98 +38,26 @@ final class CarteLivraisonController extends AbstractController
         'lng' => 6.4203,
     ];
 
+    /** Durée forfaitaire de déchargement ajoutée à chaque point de dépôt (en minutes). */
     private const MINUTES_DECHARGEMENT_PAR_ARRET = 15;
 
+    /**
+     * Affiche la carte de consultation seule des points de dépôt géolocalisés.
+     */
     #[Route('/carte', name: 'app_carte_livraison_carte', methods: ['GET'])]
-    public function carte(
-        DepotRepository $depotRepository
-    ): Response {
+    public function carte(DepotRepository $depotRepository): Response
+    {
         $depots = $depotRepository->findBy([], ['nom' => 'ASC']);
 
-        $listeDepots = [];
-        foreach ($depots as $depot) {
-            if ($depot->getLatitude() === null || $depot->getLongitude() === null) {
-                continue;
-            }
-
-            $codeCategorie = (int) ($depot->getCategorie() ?? 1);
-            $typeCategorie = 'ouvert';
-            $libelleCategorie = 'Ouvert';
-
-            if ($codeCategorie === 3) {
-                $typeCategorie = 'pro';
-                $libelleCategorie = 'Pro';
-            } elseif (
-                $codeCategorie === 2
-                || !empty($depot->getTexteReserve())
-                || !empty($depot->getMotDePasseDepot())
-            ) {
-                $typeCategorie = 'reserve';
-                $libelleCategorie = 'Réservé';
-            }
-
-            $listeDepots[] = [
-                'id' => $depot->getId(),
-                'nom' => $depot->getNom(),
-                'adresse' => trim(sprintf('%s, %s %s', $depot->getAdresse(), $depot->getCodePostal(), $depot->getVille())),
-                'ville' => $depot->getVille(),
-                'lat' => (float) $depot->getLatitude(),
-                'lng' => (float) $depot->getLongitude(),
-                'capacite_max' => (int) ($depot->getCapaciteMaxPaniers() ?? 20),
-                'categorie_type' => $typeCategorie,
-                'categorie_libelle' => $libelleCategorie,
-                'referent_nom' => $depot->getReferentNom() ?? 'Non renseigné',
-                'referent_tel' => $depot->getReferentTel() ?? 'Non renseigné',
-            ];
-        }
-
         return $this->render('carte_livraison/carte.html.twig', [
-            'depots' => $listeDepots,
+            'depots' => $this->formaterDepots($depots),
             'depart' => self::DEPART_PAR_DEFAUT,
         ]);
     }
 
     /**
-     * Prépare les tournées enregistrées pour l'affichage sur la carte.
-     * Chaque tournée contient ses arrêts ordonnés avec leurs coordonnées.
+     * Enregistre (création ou mise à jour idempotente) une tournée et ses étapes ordonnées.
      */
-    private function construireListeTournees(TourneeRepository $tourneeRepository): array
-    {
-        $resultat = [];
-
-        foreach ($tourneeRepository->findAllWithStops() as $tournee) {
-            $arrets = [];
-            foreach ($tournee->getEtapeTournees() as $etape) {
-                $depot = $etape->getDepot();
-                if ($depot === null || $depot->getLatitude() === null || $depot->getLongitude() === null) {
-                    continue;
-                }
-
-                $arrets[] = [
-                    'id' => $depot->getId(),
-                    'nom' => $depot->getNom(),
-                    'lat' => (float) $depot->getLatitude(),
-                    'lng' => (float) $depot->getLongitude(),
-                    'ordre' => (int) $etape->getOrdrePassage(),
-                    'heure' => $etape->getHeureEstimee()?->format('H:i'),
-                ];
-            }
-
-            usort($arrets, static fn (array $a, array $b) => $a['ordre'] <=> $b['ordre']);
-
-            $resultat[] = [
-                'id' => $tournee->getId(),
-                'nom' => $tournee->getNom() ?? $tournee->getCodeTournee(),
-                'code' => $tournee->getCodeTournee(),
-                'couleur' => $tournee->getCouleur() ?? '#2e7d32',
-                'jour_livraison' => $tournee->getJourLivraison(),
-                'arrets' => $arrets,
-            ];
-        }
-
-        return $resultat;
-    }
-
     #[Route('/enregistrer', name: 'app_carte_livraison_enregistrer', methods: ['POST'])]
     public function enregistrer(
         Request $request,
@@ -145,11 +82,9 @@ final class CarteLivraisonController extends AbstractController
 
         $saison = $saisonRepository->findOneBy([], ['date_debut' => 'DESC']);
 
-        $tournee = null;
+        // Chargement avec jointures (findOneWithStops) pour éviter les requêtes N+1 lors d'une mise à jour.
         $idTournee = (int) ($donnees['id'] ?? 0);
-        if ($idTournee > 0) {
-            $tournee = $tourneeRepository->find($idTournee);
-        }
+        $tournee = $idTournee > 0 ? $tourneeRepository->findOneWithStops($idTournee) : null;
         if ($tournee === null) {
             $tournee = new Tournee();
             $tournee->setStructure($structure);
@@ -168,7 +103,7 @@ final class CarteLivraisonController extends AbstractController
             $tournee->setVehicule($vehiculeRepository->find((int) $donnees['vehicule_id']));
         }
 
-        // On remplace les étapes existantes pour que l'enregistrement reste idempotent.
+        // Indexation des étapes existantes par dépôt pour réutiliser ou supprimer proprement les arrêts.
         $etapesExistantes = [];
         foreach ($tournee->getEtapeTournees() as $ancienneEtape) {
             $idDepotExistant = $ancienneEtape->getDepot()?->getId();
@@ -177,14 +112,8 @@ final class CarteLivraisonController extends AbstractController
             }
         }
 
-        $idsDepots = array_values(array_unique(array_filter(
-            array_map(static fn (array $arret): int => (int) ($arret['id'] ?? 0), $arrets),
-            static fn (int $id): bool => $id > 0
-        )));
-        $depotsParId = [];
-        foreach ($depotRepository->findBy(['id' => $idsDepots]) as $depot) {
-            $depotsParId[$depot->getId()] = $depot;
-        }
+        $idsDepots = array_map(static fn (array $arret): int => (int) ($arret['id'] ?? 0), $arrets);
+        $depotsParId = $this->chargerDepotsParId($idsDepots, $depotRepository);
 
         $etapesConservees = [];
         foreach ($arrets as $index => $arret) {
@@ -226,40 +155,9 @@ final class CarteLivraisonController extends AbstractController
         ]);
     }
 
-    private function codeTourneeUnique(
-        string $code,
-        \App\Entity\Structure $structure,
-        Tournee $tournee,
-        TourneeRepository $tourneeRepository
-    ): string {
-        $base = preg_replace('/[^A-Za-z0-9\-_]/', '-', strtoupper($code)) ?: 'T-01';
-        $base = substr($base, 0, 16);
-
-        $candidat = $base;
-        $suffixe = 2;
-
-        while (true) {
-            $existante = $tourneeRepository->findOneBy([
-                'code_tournee' => $candidat,
-                'structure' => $structure,
-            ]);
-
-            if ($existante === null || $existante->getId() === $tournee->getId()) {
-                return $candidat;
-            }
-
-            $candidat = $base . '-' . $suffixe;
-            $suffixe++;
-        }
-    }
-
-    private function couleurValide(mixed $couleur): string
-    {
-        return is_string($couleur) && preg_match('/^#[0-9a-fA-F]{6}$/', $couleur) === 1
-            ? $couleur
-            : '#2e7d32';
-    }
-
+    /**
+     * Affiche l'interface principale de planification des tournées et la liste des tournées existantes.
+     */
     #[Route('', name: 'app_carte_livraison', methods: ['GET'])]
     public function index(
         Request $request,
@@ -273,49 +171,6 @@ final class CarteLivraisonController extends AbstractController
         $depotPreselectionne = (int) $request->query->get('depot', 0);
         $abonnementsActifsParDepot = $abonnementRepository->compterActifsParDepot(new \DateTimeImmutable('today'));
 
-        $listeDepots = [];
-        foreach ($depots as $depot) {
-            if ($depot->getLatitude() === null || $depot->getLongitude() === null) {
-                continue;
-            }
-
-            // Détermination de la catégorie : 1 = Ouvert, 2 = Réservé, 3 = Pro
-            $codeCategorie = (int) ($depot->getCategorie() ?? 1);
-            $typeCategorie = 'ouvert';
-            $libelleCategorie = 'Ouvert';
-
-            if ($codeCategorie === 3) {
-                $typeCategorie = 'pro';
-                $libelleCategorie = 'Pro';
-            } elseif (
-                $codeCategorie === 2
-                || !empty($depot->getTexteReserve())
-                || !empty($depot->getMotDePasseDepot())
-            ) {
-                $typeCategorie = 'reserve';
-                $libelleCategorie = 'Réservé';
-            }
-
-            $capaciteMax = (int) ($depot->getCapaciteMaxPaniers() ?? 20);
-            $abonnementsActifs = $abonnementsActifsParDepot[$depot->getId()] ?? 0;
-
-            $listeDepots[] = [
-                'id' => $depot->getId(),
-                'nom' => $depot->getNom(),
-                'adresse' => trim(sprintf('%s, %s %s', $depot->getAdresse(), $depot->getCodePostal(), $depot->getVille())),
-                'ville' => $depot->getVille(),
-                'lat' => (float) $depot->getLatitude(),
-                'lng' => (float) $depot->getLongitude(),
-                'capacite_max' => $capaciteMax,
-                'abonnements_actifs' => $abonnementsActifs,
-                'places_disponibles' => max(0, $capaciteMax - $abonnementsActifs),
-                'categorie_type' => $typeCategorie,
-                'categorie_libelle' => $libelleCategorie,
-                'referent_nom' => $depot->getReferentNom() ?? 'Non renseigné',
-                'referent_tel' => $depot->getReferentTel() ?? 'Non renseigné',
-            ];
-        }
-
         $listeVehicules = [];
         foreach ($vehicules as $vehicule) {
             $listeVehicules[] = [
@@ -328,7 +183,7 @@ final class CarteLivraisonController extends AbstractController
         }
 
         return $this->render('carte_livraison/index.html.twig', [
-            'depots' => $listeDepots,
+            'depots' => $this->formaterDepots($depots, $abonnementsActifsParDepot),
             'vehicules' => $listeVehicules,
             'depart' => self::DEPART_PAR_DEFAUT,
             'depot_preselectionne' => $depotPreselectionne,
@@ -336,6 +191,10 @@ final class CarteLivraisonController extends AbstractController
         ]);
     }
 
+    /**
+     * Calcule l'itinéraire routier via OSRM et estime les horaires de passage à chaque dépôt
+     * (départ fixé à 08h00 + temps de trajet + 15 min de déchargement par arrêt).
+     */
     #[Route('/calculer-itineraire', name: 'app_carte_livraison_calculer', methods: ['POST'])]
     public function calculerItineraire(
         Request $request,
@@ -362,23 +221,21 @@ final class CarteLivraisonController extends AbstractController
             ]);
         }
 
-        $depotsParId = [];
-        foreach ($depotRepository->findBy(['id' => array_map('intval', $idsDepots)]) as $depot) {
-            $depotsParId[$depot->getId()] = $depot;
-        }
-
+        $depotsParId = $this->chargerDepotsParId($idsDepots, $depotRepository);
         $points = [$depart];
         $arretsValides = [];
 
         foreach ($idsDepots as $idDepot) {
             $depot = $depotsParId[(int) $idDepot] ?? null;
-            if ($depot && $depot->getLatitude() !== null && $depot->getLongitude() !== null) {
-                $points[] = [
-                    'lat' => (float) $depot->getLatitude(),
-                    'lng' => (float) $depot->getLongitude(),
-                ];
-                $arretsValides[] = $depot->getId();
+            if ($depot === null || $depot->getLatitude() === null || $depot->getLongitude() === null) {
+                continue;
             }
+
+            $points[] = [
+                'lat' => (float) $depot->getLatitude(),
+                'lng' => (float) $depot->getLongitude(),
+            ];
+            $arretsValides[] = $depot->getId();
         }
 
         if ($boucleFermee && count($points) > 1) {
@@ -393,6 +250,7 @@ final class CarteLivraisonController extends AbstractController
             ], Response::HTTP_BAD_GATEWAY);
         }
 
+        // Calcul cumulé des heures d'arrivée en intégrant le déchargement à chaque dépôt.
         $horaires = [];
         $heureCourante = new \DateTime('08:00');
         $dureeDechargementTotale = count($arretsValides) * self::MINUTES_DECHARGEMENT_PAR_ARRET;
@@ -414,6 +272,12 @@ final class CarteLivraisonController extends AbstractController
         ]);
     }
 
+    /**
+     * Optimise l'ordre de visite des dépôts (problème du voyageur de commerce en boucle) :
+     * 1. Récupération de la matrice des distances routières en un seul appel OSRM (/table).
+     * 2. Construction d'une solution initiale gloutonne (plus proche voisin).
+     * 3. Amélioration locale 2-opt par inversion de segments pour supprimer les croisements.
+     */
     #[Route('/optimiser', name: 'app_carte_livraison_optimiser', methods: ['POST'])]
     public function optimiserOrdre(
         Request $request,
@@ -435,23 +299,21 @@ final class CarteLivraisonController extends AbstractController
             'lng' => (float) ($donnees['depart']['lng'] ?? self::DEPART_PAR_DEFAUT['lng']),
         ];
 
-        $depotsParId = [];
-        foreach ($depotRepository->findBy(['id' => $idsDepots]) as $depot) {
-            $depotsParId[$depot->getId()] = $depot;
-        }
-
+        $depotsParId = $this->chargerDepotsParId($idsDepots, $depotRepository);
         $points = [$depart];
         $depotsValides = [];
 
         foreach ($idsDepots as $idDepot) {
             $depot = $depotsParId[$idDepot] ?? null;
-            if ($depot && $depot->getLatitude() !== null && $depot->getLongitude() !== null) {
-                $points[] = [
-                    'lat' => (float) $depot->getLatitude(),
-                    'lng' => (float) $depot->getLongitude(),
-                ];
-                $depotsValides[] = $depot->getId();
+            if ($depot === null || $depot->getLatitude() === null || $depot->getLongitude() === null) {
+                continue;
             }
+
+            $points[] = [
+                'lat' => (float) $depot->getLatitude(),
+                'lng' => (float) $depot->getLongitude(),
+            ];
+            $depotsValides[] = $depot->getId();
         }
 
         if (count($depotsValides) < 2) {
@@ -465,33 +327,283 @@ final class CarteLivraisonController extends AbstractController
             return $this->json(['erreur' => $erreur->getMessage()], Response::HTTP_BAD_GATEWAY);
         }
 
-        // 1. Ordre initial glouton (plus proche voisin depuis le dépôt 0 = Jardin)
-        $nonVisites = range(1, count($depotsValides));
-        $route = [0];
-        $courant = 0;
+        $routeInitiale = $this->construireOrdreGlouton(count($depotsValides), $distances);
+        $routeOptimisee = $this->ameliorerParDeuxOpt($routeInitiale, $distances);
 
-        $distance = static function (int $departIndex, int $arriveeIndex) use ($distances): float {
-            $valeur = $distances[$departIndex][$arriveeIndex] ?? null;
+        // Conversion des indices de la matrice (1..N) vers les identifiants réels des dépôts.
+        $idsOptimises = [];
+        foreach (array_slice($routeOptimisee, 1) as $indicePoint) {
+            $idsOptimises[] = $depotsValides[$indicePoint - 1];
+        }
 
-            return is_numeric($valeur) && is_finite((float) $valeur) ? (float) $valeur : INF;
-        };
+        return $this->json(['ids_depots' => $idsOptimises]);
+    }
 
-        $coutRoute = static function (array $ordre) use ($distance): float {
-            $cout = 0.0;
-            $dernier = count($ordre) - 1;
-            for ($index = 0; $index < $dernier; $index++) {
-                $cout += $distance($ordre[$index], $ordre[$index + 1]);
+    /**
+     * Affiche l'aperçu HTML de la feuille de route (et mémorise la tournée en session lors du POST).
+     */
+    #[Route('/feuille-de-route', name: 'app_carte_livraison_feuille_de_route', methods: ['POST', 'GET'])]
+    public function feuilleDeRoute(
+        Request $request,
+        DepotRepository $depotRepository,
+        FeuilleDeRouteService $feuilleDeRouteService
+    ): Response {
+        $session = $request->getSession();
+        if ($request->isMethod('POST')) {
+            $chargeUtile = json_decode((string) $request->request->get('tournee_json', '{}'), true);
+            if (!empty($chargeUtile)) {
+                $session->set('derniere_tournee_fdr', $chargeUtile);
+            }
+        }
+
+        $donneesPreparees = $this->construireDonneesFeuilleDeRoute(
+            $session->get('derniere_tournee_fdr'),
+            $depotRepository,
+            $feuilleDeRouteService
+        );
+
+        if ($donneesPreparees === null) {
+            return $this->redirectToRoute('app_carte_livraison');
+        }
+
+        return $this->render('carte_livraison/feuille_de_route.html.twig', $donneesPreparees);
+    }
+
+    /**
+     * Génère et force le téléchargement de la feuille de route au format PDF A4 paysage via Dompdf.
+     */
+    #[Route('/feuille-de-route/telecharger', name: 'app_carte_livraison_feuille_de_route_telecharger', methods: ['GET'])]
+    public function telechargerFeuilleDeRoute(
+        Request $request,
+        DepotRepository $depotRepository,
+        FeuilleDeRouteService $feuilleDeRouteService
+    ): Response {
+        $donneesPreparees = $this->construireDonneesFeuilleDeRoute(
+            $request->getSession()->get('derniere_tournee_fdr'),
+            $depotRepository,
+            $feuilleDeRouteService
+        );
+
+        if ($donneesPreparees === null) {
+            return $this->redirectToRoute('app_carte_livraison');
+        }
+
+        $options = new Options();
+        $options->set('defaultFont', 'DejaVu Sans');
+        $options->set('isHtml5ParserEnabled', true);
+
+        $dompdf = new Dompdf($options);
+        $html = $this->renderView('carte_livraison/feuille_de_route_pdf.html.twig', $donneesPreparees);
+        $dompdf->loadHtml($html);
+        $dompdf->setPaper('A4', 'landscape');
+        $dompdf->render();
+
+        $nomFichier = 'feuille-de-route-' . date('Y-m-d') . '.pdf';
+        $response = new Response($dompdf->output());
+        $disposition = $response->headers->makeDisposition(
+            ResponseHeaderBag::DISPOSITION_ATTACHMENT,
+            $nomFichier
+        );
+
+        $response->headers->set('Content-Type', 'application/pdf');
+        $response->headers->set('Content-Disposition', $disposition);
+
+        return $response;
+    }
+
+    /**
+     * Formate la liste des dépôts géolocalisés pour les vues carte et planification.
+     *
+     * @param Depot[]            $depots
+     * @param array<int,int>|null $abonnementsActifsParDepot Fourni uniquement sur la vue planification
+     */
+    private function formaterDepots(array $depots, ?array $abonnementsActifsParDepot = null): array
+    {
+        $listeDepots = [];
+
+        foreach ($depots as $depot) {
+            if ($depot->getLatitude() === null || $depot->getLongitude() === null) {
+                continue;
             }
 
-            return $cout + $distance($ordre[$dernier], 0);
-        };
+            [$typeCategorie, $libelleCategorie] = $this->determinerCategorieDepot($depot);
+            $capaciteMax = (int) ($depot->getCapaciteMaxPaniers() ?? 20);
+
+            $entree = [
+                'id' => $depot->getId(),
+                'nom' => $depot->getNom(),
+                'adresse' => $this->formaterAdresseDepot($depot),
+                'ville' => $depot->getVille(),
+                'lat' => (float) $depot->getLatitude(),
+                'lng' => (float) $depot->getLongitude(),
+                'capacite_max' => $capaciteMax,
+                'categorie_type' => $typeCategorie,
+                'categorie_libelle' => $libelleCategorie,
+                'referent_nom' => $depot->getReferentNom() ?? 'Non renseigné',
+                'referent_tel' => $depot->getReferentTel() ?? 'Non renseigné',
+            ];
+
+            if ($abonnementsActifsParDepot !== null) {
+                $abonnementsActifs = $abonnementsActifsParDepot[$depot->getId()] ?? 0;
+                $entree['abonnements_actifs'] = $abonnementsActifs;
+                $entree['places_disponibles'] = max(0, $capaciteMax - $abonnementsActifs);
+            }
+
+            $listeDepots[] = $entree;
+        }
+
+        return $listeDepots;
+    }
+
+    /**
+     * Détermine le type technique et le libellé d'affichage d'un dépôt :
+     * 1 = Ouvert, 2 = Réservé (ou texte/mot de passe renseigné), 3 = Pro.
+     *
+     * @return array{0: string, 1: string}
+     */
+    private function determinerCategorieDepot(Depot $depot): array
+    {
+        $codeCategorie = (int) ($depot->getCategorie() ?? 1);
+
+        if ($codeCategorie === 3) {
+            return ['pro', 'Pro'];
+        }
+
+        if (
+            $codeCategorie === 2
+            || !empty($depot->getTexteReserve())
+            || !empty($depot->getMotDePasseDepot())
+        ) {
+            return ['reserve', 'Réservé'];
+        }
+
+        return ['ouvert', 'Ouvert'];
+    }
+
+    private function formaterAdresseDepot(Depot $depot): string
+    {
+        return trim(sprintf('%s, %s %s', $depot->getAdresse(), $depot->getCodePostal(), $depot->getVille()));
+    }
+
+    /**
+     * Charge en une seule requête SQL les dépôts correspondant aux IDs demandés, indexés par ID.
+     *
+     * @param array<int|string> $idsBruts
+     * @return array<int, Depot>
+     */
+    private function chargerDepotsParId(array $idsBruts, DepotRepository $depotRepository): array
+    {
+        $ids = array_values(array_unique(array_filter(
+            array_map('intval', $idsBruts),
+            static fn (int $id): bool => $id > 0
+        )));
+
+        if (empty($ids)) {
+            return [];
+        }
+
+        $depotsParId = [];
+        foreach ($depotRepository->findBy(['id' => $ids]) as $depot) {
+            $depotsParId[$depot->getId()] = $depot;
+        }
+
+        return $depotsParId;
+    }
+
+    /**
+     * Prépare les tournées enregistrées et leurs arrêts triés par ordre de passage.
+     */
+    private function construireListeTournees(TourneeRepository $tourneeRepository): array
+    {
+        $resultat = [];
+
+        foreach ($tourneeRepository->findAllWithStops() as $tournee) {
+            $arrets = [];
+            foreach ($tournee->getEtapeTournees() as $etape) {
+                $depot = $etape->getDepot();
+                if ($depot === null || $depot->getLatitude() === null || $depot->getLongitude() === null) {
+                    continue;
+                }
+
+                $arrets[] = [
+                    'id' => $depot->getId(),
+                    'nom' => $depot->getNom(),
+                    'lat' => (float) $depot->getLatitude(),
+                    'lng' => (float) $depot->getLongitude(),
+                    'ordre' => (int) $etape->getOrdrePassage(),
+                    'heure' => $etape->getHeureEstimee()?->format('H:i'),
+                ];
+            }
+
+            usort($arrets, static fn (array $a, array $b): int => $a['ordre'] <=> $b['ordre']);
+
+            $resultat[] = [
+                'id' => $tournee->getId(),
+                'nom' => $tournee->getNom() ?? $tournee->getCodeTournee(),
+                'code' => $tournee->getCodeTournee(),
+                'couleur' => $tournee->getCouleur() ?? '#2e7d32',
+                'jour_livraison' => $tournee->getJourLivraison(),
+                'arrets' => $arrets,
+            ];
+        }
+
+        return $resultat;
+    }
+
+    /**
+     * Génère un code de tournée unique pour la structure en une seule requête SQL
+     * (ajoute automatiquement un suffixe -2, -3... si le code existe déjà).
+     */
+    private function codeTourneeUnique(
+        string $code,
+        Structure $structure,
+        Tournee $tournee,
+        TourneeRepository $tourneeRepository
+    ): string {
+        $base = preg_replace('/[^A-Za-z0-9\-_]/', '-', strtoupper($code)) ?: 'T-01';
+        $base = substr($base, 0, 16);
+
+        $codesExistants = array_flip(
+            $tourneeRepository->findCodesStartingWith($base, $structure, $tournee->getId())
+        );
+
+        if (!isset($codesExistants[$base])) {
+            return $base;
+        }
+
+        $suffixe = 2;
+        while (isset($codesExistants[$base . '-' . $suffixe])) {
+            $suffixe++;
+        }
+
+        return $base . '-' . $suffixe;
+    }
+
+    private function couleurValide(mixed $couleur): string
+    {
+        return is_string($couleur) && preg_match('/^#[0-9a-fA-F]{6}$/', $couleur) === 1
+            ? $couleur
+            : '#2e7d32';
+    }
+
+    /**
+     * Heuristique gloutonne du plus proche voisin depuis le point de départ (indice 0 = Jardin).
+     *
+     * @param array<int, array<int, float|int|null>> $distances Matrice des distances OSRM
+     * @return int[] Ordre des indices (commence par 0)
+     */
+    private function construireOrdreGlouton(int $nbDepots, array $distances): array
+    {
+        $nonVisites = range(1, $nbDepots);
+        $route = [0];
+        $courant = 0;
 
         while (!empty($nonVisites)) {
             $meilleurCandidat = null;
             $meilleureDistance = INF;
 
             foreach ($nonVisites as $candidat) {
-                $dist = $distance($courant, $candidat);
+                $dist = $this->distanceMatrice($distances, $courant, $candidat);
                 if ($dist < $meilleureDistance) {
                     $meilleureDistance = $dist;
                     $meilleurCandidat = $candidat;
@@ -504,18 +616,31 @@ final class CarteLivraisonController extends AbstractController
             unset($nonVisites[array_search($courant, $nonVisites, true)]);
         }
 
-        // 2. Amélioration locale 2-opt (décroisement de la boucle)
-        $coutActuel = $coutRoute($route);
+        return $route;
+    }
+
+    /**
+     * Amélioration locale 2-opt : teste l'inversion de chaque sous-segment (i..j)
+     * et retient la meilleure boucle jusqu'à convergence (décroisement de l'itinéraire).
+     *
+     * @param int[]                                  $route
+     * @param array<int, array<int, float|int|null>> $distances
+     * @return int[]
+     */
+    private function ameliorerParDeuxOpt(array $route, array $distances): array
+    {
+        $coutActuel = $this->coutBoucle($route, $distances);
+        $nbNoeuds = count($route);
+
         for ($iteration = 0; $iteration < 1000; $iteration++) {
             $meilleureRoute = null;
             $meilleurCout = $coutActuel;
-            $nbNoeuds = count($route);
 
             for ($i = 1; $i < $nbNoeuds - 1; $i++) {
                 for ($j = $i + 1; $j < $nbNoeuds; $j++) {
                     $candidate = $route;
                     array_splice($candidate, $i, $j - $i + 1, array_reverse(array_slice($route, $i, $j - $i + 1)));
-                    $coutCandidate = $coutRoute($candidate);
+                    $coutCandidate = $this->coutBoucle($candidate, $distances);
 
                     if ($coutCandidate + 0.01 < $meilleurCout) {
                         $meilleureRoute = $candidate;
@@ -532,73 +657,80 @@ final class CarteLivraisonController extends AbstractController
             $coutActuel = $meilleurCout;
         }
 
-        // Conversion des indices matrice vers les vrais IDs de dépôts
-        $idsOptimises = [];
-        foreach (array_slice($route, 1) as $indicePoint) {
-            $idsOptimises[] = $depotsValides[$indicePoint - 1];
-        }
-
-        return $this->json(['ids_depots' => $idsOptimises]);
+        return $route;
     }
 
-    #[Route('/feuille-de-route', name: 'app_carte_livraison_feuille_de_route', methods: ['POST', 'GET'])]
-    public function feuilleDeRoute(
-        Request $request,
+    /**
+     * Calcule la distance totale d'une tournée en boucle fermée (retour au point 0).
+     */
+    private function coutBoucle(array $ordre, array $distances): float
+    {
+        $cout = 0.0;
+        $dernier = count($ordre) - 1;
+
+        for ($index = 0; $index < $dernier; $index++) {
+            $cout += $this->distanceMatrice($distances, $ordre[$index], $ordre[$index + 1]);
+        }
+
+        return $cout + $this->distanceMatrice($distances, $ordre[$dernier], 0);
+    }
+
+    private function distanceMatrice(array $distances, int $departIndex, int $arriveeIndex): float
+    {
+        $valeur = $distances[$departIndex][$arriveeIndex] ?? null;
+
+        return is_numeric($valeur) && is_finite((float) $valeur) ? (float) $valeur : INF;
+    }
+
+    /**
+     * Enrichit les données de tournée stockées en session avec les informations des dépôts en base,
+     * puis les met en forme via FeuilleDeRouteService (utilisé pour l'aperçu HTML et l'export PDF).
+     */
+    private function construireDonneesFeuilleDeRoute(
+        mixed $donneesTournee,
         DepotRepository $depotRepository,
         FeuilleDeRouteService $feuilleDeRouteService
-    ): Response {
-        $session = $request->getSession();
-        if ($request->isMethod('POST')) {
-            $chargeUtile = json_decode((string) $request->request->get('tournee_json', '{}'), true);
-            if (!empty($chargeUtile)) {
-                $session->set('derniere_tournee_fdr', $chargeUtile);
-            }
+    ): ?array {
+        if (!is_array($donneesTournee) || empty($donneesTournee['arrets'])) {
+            return null;
         }
 
-        $donneesTournee = $session->get('derniere_tournee_fdr');
-        if (empty($donneesTournee) || empty($donneesTournee['arrets'])) {
-            return $this->redirectToRoute('app_carte_livraison');
-        }
-
-        $idsDepots = array_values(array_unique(array_filter(
-            array_map(static fn (array $arret): int => (int) ($arret['id'] ?? 0), $donneesTournee['arrets']),
-            static fn (int $id): bool => $id > 0
-        )));
-        $depotsParId = [];
-        foreach ($depotRepository->findBy(['id' => $idsDepots]) as $depot) {
-            $depotsParId[$depot->getId()] = $depot;
-        }
+        $idsDepots = array_map(
+            static fn (array $arret): int => (int) ($arret['id'] ?? 0),
+            $donneesTournee['arrets']
+        );
+        $depotsParId = $this->chargerDepotsParId($idsDepots, $depotRepository);
 
         $etapes = [];
         foreach ($donneesTournee['arrets'] as $arret) {
             $depot = $depotsParId[(int) ($arret['id'] ?? 0)] ?? null;
-            if (!$depot) {
+            if ($depot === null) {
                 continue;
             }
 
             $nbPaniers = max(1, (int) ($arret['nb_paniers'] ?? 1));
 
-            $livraisons = [];
-            $livraisons[] = [
-                'client_nom' => 'Destinataires à préciser au dépôt',
-                'client_tel' => null,
-                'type_produit' => 'Paniers à remettre',
-                'quantite' => $nbPaniers,
-            ];
-
             $etapes[] = [
                 'depot' => [
+                    'id' => $depot->getId(),
                     'nom' => $depot->getNom(),
-                    'adresse' => trim(sprintf('%s, %s %s', $depot->getAdresse(), $depot->getCodePostal(), $depot->getVille())),
+                    'adresse' => $this->formaterAdresseDepot($depot),
                     'referent_nom' => $depot->getReferentNom(),
                     'referent_tel' => $depot->getReferentTel(),
                 ],
                 'heure_estimee' => $arret['heure'] ?? '--:--',
-                'livraisons' => $livraisons,
+                'livraisons' => [
+                    [
+                        'client_nom' => 'Destinataires à préciser au dépôt',
+                        'client_tel' => null,
+                        'type_produit' => 'Paniers à remettre',
+                        'quantite' => $nbPaniers,
+                    ],
+                ],
             ];
         }
 
-        $donneesPreparees = $feuilleDeRouteService->preparerDonnees([
+        return $feuilleDeRouteService->preparerDonnees([
             [
                 'id' => 0,
                 'nom' => sprintf('%s (%s)', $donneesTournee['nom'] ?? 'Tournée', $donneesTournee['code'] ?? 'T-01'),
@@ -610,7 +742,5 @@ final class CarteLivraisonController extends AbstractController
                 'etapes' => $etapes,
             ],
         ]);
-
-        return $this->render('carte_livraison/feuille_de_route.html.twig', $donneesPreparees);
     }
 }

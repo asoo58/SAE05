@@ -354,10 +354,15 @@
         </div>
 
         <div class="fdr-actions">
-            <button type="button" class="btn-fdr btn-fdr-primaire" onclick="window.print()">
-                Télécharger / Imprimer en PDF
-            </button>
+            <a href="{{ path('app_carte_livraison_feuille_de_route_telecharger') }}"
+               class="btn-fdr btn-fdr-primaire"
+               data-turbo="false">
+                Télécharger en PDF
+            </a>
         </div>
+
+
+
     </div>
 
     {% for tournee in tournees %}

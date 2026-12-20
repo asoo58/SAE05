@@ -2,11 +2,14 @@
 
 namespace App\Repository;
 
+use App\Entity\Structure;
 use App\Entity\Tournee;
 use Doctrine\Bundle\DoctrineBundle\Repository\ServiceEntityRepository;
 use Doctrine\Persistence\ManagerRegistry;
 
 /**
+ * Requêtes optimisées sur les tournées de livraison (jointures préchargées pour éviter les N+1).
+ *
  * @extends ServiceEntityRepository<Tournee>
  */
 class TourneeRepository extends ServiceEntityRepository
@@ -16,7 +19,11 @@ class TourneeRepository extends ServiceEntityRepository
         parent::__construct($registry, Tournee::class);
     }
 
-    /** @return Tournee[] */
+    /**
+     * Charge toutes les tournées avec leurs étapes et dépôts associés en une seule requête SQL.
+     *
+     * @return Tournee[]
+     */
     public function findAllWithStops(): array
     {
         return $this->createQueryBuilder('t')
@@ -28,28 +35,41 @@ class TourneeRepository extends ServiceEntityRepository
             ->getResult();
     }
 
-//    /**
-//     * @return Tournee[] Returns an array of Tournee objects
-//     */
-//    public function findByExampleField($value): array
-//    {
-//        return $this->createQueryBuilder('t')
-//            ->andWhere('t.exampleField = :val')
-//            ->setParameter('val', $value)
-//            ->orderBy('t.id', 'ASC')
-//            ->setMaxResults(10)
-//            ->getQuery()
-//            ->getResult()
-//        ;
-//    }
+    /**
+     * Charge une tournée précise avec ses étapes et dépôts associés en une seule requête SQL.
+     */
+    public function findOneWithStops(int $id): ?Tournee
+    {
+        return $this->createQueryBuilder('t')
+            ->leftJoin('t.etapeTournees', 'e')->addSelect('e')
+            ->leftJoin('e.depot', 'd')->addSelect('d')
+            ->where('t.id = :id')
+            ->setParameter('id', $id)
+            ->getQuery()
+            ->getOneOrNullResult();
+    }
 
-//    public function findOneBySomeField($value): ?Tournee
-//    {
-//        return $this->createQueryBuilder('t')
-//            ->andWhere('t.exampleField = :val')
-//            ->setParameter('val', $value)
-//            ->getQuery()
-//            ->getOneOrNullResult()
-//        ;
-//    }
+    /**
+     * Retourne en une seule requête scalaire tous les codes de tournée d'une structure
+     * correspondant au préfixe donné (évite une boucle de SELECT pour garantir l'unicité).
+     *
+     * @return string[]
+     */
+    public function findCodesStartingWith(string $prefixe, Structure $structure, ?int $excludeTourneeId = null): array
+    {
+        $qb = $this->createQueryBuilder('t')
+            ->select('t.code_tournee')
+            ->where('t.structure = :structure')
+            ->andWhere('t.code_tournee = :exact OR t.code_tournee LIKE :like')
+            ->setParameter('structure', $structure)
+            ->setParameter('exact', $prefixe)
+            ->setParameter('like', $prefixe . '-%');
+
+        if ($excludeTourneeId !== null) {
+            $qb->andWhere('t.id != :excludeId')
+                ->setParameter('excludeId', $excludeTourneeId);
+        }
+
+        return array_column($qb->getQuery()->getScalarResult(), 'code_tournee');
+    }
 }

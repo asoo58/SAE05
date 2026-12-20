@@ -14,6 +14,12 @@
             color: #1e241f;
             margin: 0;
         }
+        .page {
+            page-break-after: always;
+        }
+        .page:last-child {
+            page-break-after: auto;
+        }
         .entete {
             width: 100%;
             border-collapse: collapse;
@@ -24,8 +30,15 @@
             padding-bottom: 7px;
             vertical-align: bottom;
         }
+        .surtitre {
+            font-size: 7.5pt;
+            font-weight: bold;
+            text-transform: uppercase;
+            color: #2d5a30;
+            margin-bottom: 2px;
+        }
         .titre {
-            font-size: 16pt;
+            font-size: 15pt;
             font-weight: bold;
             color: #141a15;
             margin: 0;
@@ -42,6 +55,27 @@
         }
         .meta-droite strong {
             color: #141a15;
+        }
+
+        .encart-depot {
+            width: 100%;
+            border-collapse: collapse;
+            background-color: #f4f9f4;
+            border-left: 3px solid #2d5a30;
+            margin-bottom: 10px;
+        }
+        .encart-depot td {
+            width: 33.33%;
+            padding: 7px 10px;
+            vertical-align: top;
+            font-size: 8.4pt;
+        }
+        .encart-depot strong {
+            display: block;
+            font-size: 7.2pt;
+            text-transform: uppercase;
+            color: #546056;
+            margin-bottom: 2px;
         }
 
         table.grille {
@@ -64,7 +98,7 @@
             background-color: #2d5a30;
             color: #ffffff;
             font-weight: bold;
-            font-size: 8.4pt;
+            font-size: 8.2pt;
             border-color: #2d5a30;
             text-align: left;
         }
@@ -82,15 +116,13 @@
         .col-nu {
             text-align: center;
             color: #465248;
-            width: 4.5%;
+            width: 5%;
         }
         .col-adresse {
             color: #2c352d;
-            width: 34.5%;
         }
         .col-nb {
             text-align: center;
-            width: 4.5%;
             font-weight: bold;
             color: #141a15;
         }
@@ -100,11 +132,22 @@
         }
         .col-qte {
             text-align: center;
-            width: 5.5%;
+            width: 7%;
             font-weight: bold;
             color: #141a15;
             background-color: #edf4ed;
             border-left: 1.2px solid #b8cbb9;
+        }
+        .case-cocher {
+            display: inline-block;
+            width: 12px;
+            height: 12px;
+            border: 1.2px solid #536656;
+            background-color: #ffffff;
+        }
+        .case-signature {
+            height: 26px;
+            background-color: #ffffff;
         }
         table.grille tfoot td {
             border-top: 1.5px solid #2d5a30;
@@ -126,6 +169,16 @@
             color: #ffffff;
         }
 
+        .notes {
+            margin-top: 10px;
+            padding: 7px 10px;
+            border: 1px solid #cbd7cb;
+            font-size: 8pt;
+        }
+        .notes-ligne {
+            height: 16px;
+            border-bottom: 1px solid #d7dfd7;
+        }
         .pied {
             width: 100%;
             border-collapse: collapse;
@@ -140,65 +193,148 @@
 </head>
 <body>
 {% for tournee in tournees %}
-    <table class="entete">
-        <tr>
-            <td>
-                <div class="titre">Distribution {{ tournee.date_livraison }}</div>
-                <div class="meta">
-                    Les Jardins de Cocagne · {{ tournee.nom }} · Véhicule : {{ tournee.vehicule }} · Chauffeur : {{ tournee.chauffeur }}
-                </div>
-            </td>
-            <td class="meta-droite">
-                <strong>{{ tournee.etapes|length }}</strong> dépôts · <strong>{{ tournee.total_general }}</strong> produits<br>
-                Édité le {{ "now"|date("d/m/Y") }}
-            </td>
-        </tr>
-    </table>
-
-    <table class="grille {{ tournee.etapes|length > 16 ? 'compact' : '' }}">
-        <thead>
+    {# PAGE 1 : RÉCAPITULATIF DE LA TOURNÉE #}
+    <div class="page">
+        <table class="entete">
             <tr>
-                <th>Nom</th>
-                <th class="num">N°</th>
-                <th>Adresse</th>
-                {% for code in tournee.colonnes_produits %}
-                    <th class="num">{{ code }}</th>
-                {% endfor %}
-                <th class="num">qte</th>
+                <td>
+                    <div class="surtitre">Les Jardins de Cocagne — Feuille de route de livraison</div>
+                    <div class="titre">Distribution {{ tournee.date_livraison }} — {{ tournee.nom }}</div>
+                    <div class="meta">
+                        Véhicule : {{ tournee.vehicule }} · Chauffeur : {{ tournee.chauffeur }}
+                        {% if tournee.depart.nom is defined and tournee.depart.nom %}
+                            · Départ : {{ tournee.depart.nom }}
+                        {% endif %}
+                    </div>
+                </td>
+                <td class="meta-droite">
+                    <strong>{{ tournee.etapes|length }}</strong> dépôts · <strong>{{ tournee.total_general }}</strong> paniers<br>
+                    Édité le {{ "now"|date("d/m/Y à H:i") }}
+                </td>
             </tr>
-        </thead>
-        <tbody>
-            {% for etape in tournee.etapes %}
+        </table>
+
+        <table class="grille {{ tournee.etapes|length > 16 ? 'compact' : '' }}">
+            <thead>
                 <tr>
-                    <td class="col-nom">{{ etape.depot.nom }}</td>
-                    <td class="col-nu">{{ '%02d'|format(etape.depot.id ?? etape.ordre) }}</td>
-                    <td class="col-adresse">{{ etape.depot.adresse }}</td>
-                    {% for code in tournee.colonnes_produits %}
-                        {% set qte = etape.colonnes[code] ?? 0 %}
-                        <td class="col-nb {{ qte == 0 ? 'zero' : '' }}">{{ qte }}</td>
+                    <th class="num" style="width: 5%;">Ordre</th>
+                    <th class="num" style="width: 5%;">N°</th>
+                    <th>Point de dépôt</th>
+                    <th>Adresse</th>
+                    <th class="num" style="width: 7%;">Heure</th>
+                    {% for typeProduit in tournee.types_produits %}
+                        <th class="num">{{ typeProduit }}</th>
                     {% endfor %}
-                    <td class="col-qte">{{ etape.total_produits }}</td>
+                    <th class="num">Total</th>
+                    <th class="num" style="width: 5%;">Fait</th>
                 </tr>
-            {% endfor %}
-        </tbody>
-        <tfoot>
-            <tr>
-                <td colspan="3" class="label-total">Total</td>
-                {% for code in tournee.colonnes_produits %}
-                    {% set totalCol = tournee.totaux_colonnes[code] ?? 0 %}
-                    <td class="col-nb {{ totalCol == 0 ? 'zero' : '' }}">{{ totalCol }}</td>
+            </thead>
+            <tbody>
+                {% for etape in tournee.etapes %}
+                    <tr>
+                        <td class="col-nu"><strong>{{ etape.ordre }}</strong></td>
+                        <td class="col-nu">{{ '%02d'|format(etape.depot.id ?? etape.ordre) }}</td>
+                        <td class="col-nom">
+                            {{ etape.depot.nom }}
+                            {% if etape.depot.referent_tel and etape.depot.referent_tel != 'Non renseigné' %}
+                                <div style="font-size: 7.4pt; font-weight: normal; color: #546056;">Tél. {{ etape.depot.referent_tel }}</div>
+                            {% endif %}
+                        </td>
+                        <td class="col-adresse">{{ etape.depot.adresse }}</td>
+                        <td class="col-nb" style="color: #2d5a30;">{{ etape.heure_estimee }}</td>
+                        {% for typeProduit in tournee.types_produits %}
+                            {% set qte = etape.synthese_produits[typeProduit] ?? 0 %}
+                            <td class="col-nb {{ qte == 0 ? 'zero' : '' }}">{{ qte }}</td>
+                        {% endfor %}
+                        <td class="col-qte">{{ etape.total_produits }}</td>
+                        <td class="col-nu"><span class="case-cocher"></span></td>
+                    </tr>
                 {% endfor %}
-                <td class="col-qte total-general">{{ tournee.total_general }}</td>
-            </tr>
-        </tfoot>
-    </table>
+            </tbody>
+            <tfoot>
+                <tr>
+                    <td colspan="5" class="label-total">TOTAL DES PANIERS À CHARGER</td>
+                    {% for typeProduit in tournee.types_produits %}
+                        {% set totalType = tournee.totaux_produits[typeProduit] ?? 0 %}
+                        <td class="col-nb {{ totalType == 0 ? 'zero' : '' }}">{{ totalType }}</td>
+                    {% endfor %}
+                    <td class="col-qte total-general">{{ tournee.total_general }}</td>
+                    <td></td>
+                </tr>
+            </tfoot>
+        </table>
 
-    <table class="pied">
-        <tr>
-            <td>simp : Panier simple · fami : Panier familial · f1–f4 : Paniers fruités · oeu : Œufs · qte : Total</td>
-            <td class="droite">Signature chauffeur : ______________________</td>
-        </tr>
-    </table>
+        <table class="pied">
+            <tr>
+                <td>Page récapitulative — Retour prévu à la base après le dernier arrêt</td>
+                <td class="droite">Signature départ chauffeur : ______________________</td>
+            </tr>
+        </table>
+    </div>
+
+    {# PAGES SUIVANTES : 1 FICHE PAR POINT DE DÉPÔT #}
+    {% for etape in tournee.etapes %}
+        <div class="page">
+            <table class="entete">
+                <tr>
+                    <td>
+                        <div class="surtitre">Arrêt n°{{ etape.ordre }} sur {{ tournee.etapes|length }}</div>
+                        <div class="titre">{{ etape.depot.nom }} (N° {{ '%02d'|format(etape.depot.id ?? etape.ordre) }})</div>
+                        <div class="meta">
+                            Tournée : {{ tournee.nom }} · Distribution : {{ tournee.date_livraison }} · Passage estimé : {{ etape.heure_estimee }}
+                        </div>
+                    </td>
+                    <td class="meta-droite">
+                        À déposer ici : <strong>{{ etape.total_produits }}</strong> panier(s)
+                    </td>
+                </tr>
+            </table>
+
+            <table class="encart-depot">
+                <tr>
+                    <td>
+                        <strong>Adresse du dépôt</strong>
+                        {{ etape.depot.adresse }}
+                    </td>
+                    <td>
+                        <strong>Nom du gérant / référent</strong>
+                        {{ etape.depot.referent_nom ?: 'Non renseigné' }}
+                    </td>
+                    <td>
+                        <strong>Téléphone du dépôt</strong>
+                        {{ etape.depot.referent_tel ?: 'Non renseigné' }}
+                    </td>
+                </tr>
+            </table>
+
+            <table class="grille">
+                <thead>
+                    <tr>
+                        <th>Destinataires / remise</th>
+                        <th>Type</th>
+                        <th class="num" style="width: 12%;">Qté (paniers)</th>
+                        <th class="num" style="width: 28%;">Signature de réception</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for ligne in etape.livraisons %}
+                        <tr>
+                            <td class="col-nom">{{ ligne.client_nom }}</td>
+                            <td>{{ ligne.type_produit }}</td>
+                            <td class="col-nb">{{ ligne.quantite }}</td>
+                            <td class="case-signature"></td>
+                        </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+
+            <div class="notes">
+                <strong>Écart, refus ou incident à signaler</strong>
+                <div class="notes-ligne"></div>
+                <div class="notes-ligne"></div>
+            </div>
+        </div>
+    {% endfor %}
 {% endfor %}
 </body>
 </html>
