@@ -1,5 +1,10 @@
 import { Controller } from '@hotwired/stimulus';
 
+/**
+ * Contrôleur Stimulus de la carte de consultation seule (/carte-livraison/carte).
+ * Affiche le point de départ (Jardin) et les dépôts géolocalisés avec filtrage visuel
+ * entre dépôts accessibles (vert/violet) et dépôts réservés (grisés).
+ */
 export default class extends Controller {
     static values = {
         depots: Array,

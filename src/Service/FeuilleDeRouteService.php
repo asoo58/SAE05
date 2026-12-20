@@ -2,13 +2,18 @@
 
 namespace App\Service;
 
+/**
+ * Met en forme les données d'une ou plusieurs tournées pour l'affichage
+ * de la feuille de route HTML et la génération du PDF Dompdf.
+ */
 class FeuilleDeRouteService
 {
     /**
-     * Prépare les données de la feuille de route (tri, synthèses par dépôt et totaux de tournée).
+     * Prépare les données de la feuille de route : tri des livraisons,
+     * synthèses par type de produit pour chaque dépôt et totaux globaux de la tournée.
      *
-     * @param array  $tourneesBrutes Liste des tournées avec leurs étapes ordonnées et leurs livraisons
-     * @param string $tri            'client' ou 'produit'
+     * @param array<int, array<string, mixed>> $tourneesBrutes Liste des tournées avec étapes et livraisons
+     * @return array{tournees: array<int, array<string, mixed>>}
      */
     public function preparerDonnees(array $tourneesBrutes): array
     {
@@ -23,12 +28,13 @@ class FeuilleDeRouteService
             foreach ($tournee['etapes'] ?? [] as $index => $etape) {
                 $livraisons = $etape['livraisons'] ?? [];
 
+                // Tri alphabétique des lignes par nom de client puis par type de produit.
                 usort($livraisons, static fn (array $a, array $b): int =>
                     strcasecmp($a['client_nom'] ?? '', $b['client_nom'] ?? '')
                     ?: strcasecmp($a['type_produit'] ?? '', $b['type_produit'] ?? '')
                 );
 
-                // Synthèse des quantités par type de produit pour ce point de dépôt
+                // Synthèse des quantités par type de produit pour ce point de dépôt.
                 $syntheseDepot = [];
                 $totalDepot = 0;
 

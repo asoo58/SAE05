@@ -6,8 +6,16 @@ use Symfony\Component\DependencyInjection\Attribute\Autowire;
 use Symfony\Contracts\Cache\CacheInterface;
 use Symfony\Contracts\HttpClient\HttpClientInterface;
 
+/**
+ * Client léger pour le moteur de routage OSRM (itinéraires GeoJSON et matrices de distances).
+ * Les réponses sont mises en cache pendant 6 heures pour limiter les appels réseau répétés.
+ */
 class OsrmService
 {
+    private const DUREE_CACHE_SECONDES = 21600;
+    private const TIMEOUT_HTTP = 5.0;
+    private const DUREE_MAX_HTTP = 8.0;
+
     public function __construct(
         private HttpClientInterface $clientHttp,
         private CacheInterface $cache,
@@ -17,8 +25,8 @@ class OsrmService
     }
 
     /**
-     * Calcule l'itinéraire complet entre une liste ordonnée de points.
-     * Format attendu pour chaque point : ['lat' => float, 'lng' => float]
+     * Calcule l'itinéraire routier complet entre une liste ordonnée de points.
+     * Format attendu pour chaque point : ['lat' => float, 'lng' => float].
      */
     public function calculerItineraire(array $points): array
     {
@@ -32,11 +40,10 @@ class OsrmService
             ];
         }
 
-        $coordonnees = $this->formaterCoordonnees($points);
         $url = sprintf(
             '%s/route/v1/driving/%s?overview=full&geometries=geojson&steps=false',
             rtrim($this->urlOsrm, '/'),
-            $coordonnees
+            $this->formaterCoordonnees($points)
         );
 
         $donnees = $this->chargerReponseCachee('osrm_route_', $url);
@@ -65,8 +72,9 @@ class OsrmService
     }
 
     /**
-     * Récupère les matrices de distances (mètres) et de durées (secondes) entre tous les points.
-     * Format attendu pour chaque point : ['lat' => float, 'lng' => float]
+     * Récupère les matrices de distances (mètres) et de durées (secondes) entre tous les points
+     * en un seul appel OSRM (/table/v1/driving), évitant N×N requêtes individuelles.
+     * Format attendu pour chaque point : ['lat' => float, 'lng' => float].
      */
     public function calculerMatrice(array $points): array
     {
@@ -77,11 +85,10 @@ class OsrmService
             ];
         }
 
-        $coordonnees = $this->formaterCoordonnees($points);
         $url = sprintf(
             '%s/table/v1/driving/%s?annotations=distance,duration',
             rtrim($this->urlOsrm, '/'),
-            $coordonnees
+            $this->formaterCoordonnees($points)
         );
 
         $donnees = $this->chargerReponseCachee('osrm_table_', $url);
@@ -97,25 +104,31 @@ class OsrmService
     }
 
     /**
-     * Attention : OSRM attend toujours l'ordre "longitude,latitude" (à l'inverse de Leaflet).
+     * OSRM attend l'ordre "longitude,latitude" (à l'inverse de Leaflet qui utilise [lat, lng]).
      */
     private function formaterCoordonnees(array $points): string
     {
         $chainePoints = array_map(
-            fn (array $point) => sprintf('%s,%s', $point['lng'], $point['lat']),
+            static fn (array $point): string => sprintf('%s,%s', $point['lng'], $point['lat']),
             $points
         );
 
         return implode(';', $chainePoints);
     }
 
+    /**
+     * Exécute une requête GET vers OSRM avec mise en cache Symfony (clé SHA-256 de l'URL).
+     */
     private function chargerReponseCachee(string $prefixe, string $url): array
     {
         return $this->cache->get($prefixe . hash('sha256', $url), function ($item) use ($url): array {
-            $item->expiresAfter(21600);
+            $item->expiresAfter(self::DUREE_CACHE_SECONDES);
 
             return $this->clientHttp
-                ->request('GET', $url, ['timeout' => 5.0, 'max_duration' => 8.0])
+                ->request('GET', $url, [
+                    'timeout' => self::TIMEOUT_HTTP,
+                    'max_duration' => self::DUREE_MAX_HTTP,
+                ])
                 ->toArray();
         });
     }

@@ -7,6 +7,8 @@ use Doctrine\Bundle\DoctrineBundle\Repository\ServiceEntityRepository;
 use Doctrine\Persistence\ManagerRegistry;
 
 /**
+ * Requêtes personnalisées sur les abonnements adhérents.
+ *
  * @extends ServiceEntityRepository<Abonnement>
  */
 class AbonnementRepository extends ServiceEntityRepository
@@ -16,7 +18,12 @@ class AbonnementRepository extends ServiceEntityRepository
         parent::__construct($registry, Abonnement::class);
     }
 
-    /** @return array<int, int> Nombre d'abonnements actifs par identifiant de dépôt. */
+    /**
+     * Compte en une seule requête SQL agrégée (GROUP BY) le nombre d'abonnements actifs
+     * à une date donnée pour chaque point de dépôt.
+     *
+     * @return array<int, int> Map [id_depot => nombre_abonnements_actifs]
+     */
     public function compterActifsParDepot(\DateTimeInterface $date): array
     {
         $lignes = $this->createQueryBuilder('a')
@@ -39,29 +46,4 @@ class AbonnementRepository extends ServiceEntityRepository
 
         return $comptesParDepot;
     }
-
-//    /**
-//     * @return Abonnement[] Returns an array of Abonnement objects
-//     */
-//    public function findByExampleField($value): array
-//    {
-//        return $this->createQueryBuilder('a')
-//            ->andWhere('a.exampleField = :val')
-//            ->setParameter('val', $value)
-//            ->orderBy('a.id', 'ASC')
-//            ->setMaxResults(10)
-//            ->getQuery()
-//            ->getResult()
-//        ;
-//    }
-
-//    public function findOneBySomeField($value): ?Abonnement
-//    {
-//        return $this->createQueryBuilder('a')
-//            ->andWhere('a.exampleField = :val')
-//            ->setParameter('val', $value)
-//            ->getQuery()
-//            ->getOneOrNullResult()
-//        ;
-//    }
 }

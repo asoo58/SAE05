@@ -1,5 +1,11 @@
 import { Controller } from '@hotwired/stimulus';
 
+/**
+ * Contrôleur Stimulus principal de planification des tournées (/carte-livraison).
+ * Gère la sélection des dépôts, la jauge de capacité véhicule/dépôt, le tracé Leaflet
+ * alimenté par OSRM, le réordonnancement (glisser-déposer + optimisation 2-opt),
+ * l'enregistrement asynchrone en base et l'envoi vers la feuille de route PDF.
+ */
 export default class extends Controller {
     static values = {
         depots: Array,
