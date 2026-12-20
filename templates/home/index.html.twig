@@ -13,7 +13,7 @@
         </div>
 
         <div class="image-wrapper">
-            <img src="{{ asset('images/accueil.png') }}" alt="Jardins de Cocagne">
+            <img src="{{ asset('images/accueil.png') }}" alt="Jardins de Cocagne" decoding="async">
         </div>
     </div>
 
@@ -22,8 +22,8 @@
         {# Organisation des tournées #}
         <div id="tournees" class="carte-module">
             <div class="image-module">
-                <img src="{{ asset('images/tournee_livraison.jpg') }}" alt="Organisation des tournées de livraison">
-                <a href="/carte-livraison" data-turbo="false" class="pastille-module">Logistique &amp; Flotte</a>
+                <img src="{{ asset('images/tournee_livraison.jpg') }}" alt="Organisation des tournées de livraison" loading="lazy" decoding="async">
+                <a href="{{ path('app_carte_livraison') }}" data-turbo="false" class="pastille-module">Logistique &amp; Flotte</a>
             </div>
             <div class="contenu-module">
                 <h3>Organisation des tournées</h3>
@@ -36,7 +36,7 @@
         {# Sujet B : Carte #}
         <div id="depots" class="carte-module">
             <div class="image-module">
-                <img src="https://images.unsplash.com/photo-1526778548025-fa2f459cd5c1?auto=format&fit=crop&w=500&q=80" alt="Carte des dépôts">
+                <img src="https://images.unsplash.com/photo-1526778548025-fa2f459cd5c1?auto=format&fit=crop&w=500&q=80" alt="Carte des dépôts" loading="lazy" decoding="async">
                 <span class="pastille-module">Sujet Tournées</span>
             </div>
             <div class="contenu-module">
@@ -49,7 +49,7 @@
         {# Sujet C : Recettes de cuisine #}
         <div id="recettes" class="carte-module">
             <div class="image-module">
-                <img src="{{ asset('images/recette.png') }}" alt="Recettes de cuisine">
+                <img src="{{ asset('images/recette.png') }}" alt="Recettes de cuisine" loading="lazy" decoding="async">
                 <span class="pastille-module">Idées Recettes</span>
             </div>
             <div class="contenu-module">
@@ -120,7 +120,7 @@
         <div class="grille-formules">
             <article class="carte-formule">
                 <div class="formule-photo">
-                    <img src="{{ asset('images/panier-legumes.jpg') }}" alt="Cagette de légumes biologiques de saison">
+                    <img src="{{ asset('images/panier-legumes.jpg') }}" alt="Cagette de légumes biologiques de saison" loading="lazy" decoding="async">
                 </div>
                 <div class="formule-corps">
                     <span class="badge-formule badge-vert">Légumes bio</span>
@@ -134,7 +134,7 @@
 
             <article class="carte-formule">
                 <div class="formule-photo">
-                    <img src="{{ asset('images/panier-fruits-oeufs.jpg') }}" alt="Panier de fruits bio et boîte d'œufs frais">
+                    <img src="{{ asset('images/panier-fruits-oeufs.jpg') }}" alt="Panier de fruits bio et boîte d'œufs frais" loading="lazy" decoding="async">
                 </div>
                 <div class="formule-corps">
                     <span class="badge-formule badge-ambre">Compléments</span>
@@ -148,7 +148,7 @@
 
             <article class="carte-formule">
                 <div class="formule-photo">
-                    <img src="{{ asset('images/panier-souplesse.jpg') }}" alt="Sac en tissu et cagette en bois réutilisable">
+                    <img src="{{ asset('images/panier-souplesse.jpg') }}" alt="Sac en tissu et cagette en bois réutilisable" loading="lazy" decoding="async">
                 </div>
                 <div class="formule-corps">
                     <span class="badge-formule badge-emeraude">Souplesse &amp; Règlement</span>
@@ -168,7 +168,7 @@
                 ou le mardi avant 16h (livraisons jeudi/vendredi) pour reporter un panier.
             </p>
             <div class="encart-actions">
-                <a href="/carte-livraison" class="btn-cocagne-primaire" data-turbo="false">
+                <a href="{{ path('app_carte_livraison') }}" class="btn-cocagne-primaire" data-turbo="false">
                     Voir les dépôts &amp; tournées
                 </a>
                 <a href="{{ path('app_contact') }}" class="btn-cocagne-secondaire">
