@@ -2,7 +2,6 @@ services:
   osrm:
     image: ghcr.io/project-osrm/osrm-backend
     container_name: '${APP_NAME:-cocagne-app}-osrm'
-    profiles: ["local-routing"]
     ports:
       - '${OSRM_PORT:-5000}:5000'
     volumes:
@@ -50,7 +49,6 @@ services:
     image: dpage/pgadmin4:latest
     container_name: '${APP_NAME:-cocagne-app}-db-admin'
     user: root
-    profiles: ["db-tools"]
     restart: unless-stopped
     ports:
       - '${APP_DB_ADMIN_PORT:-8091}:80'
