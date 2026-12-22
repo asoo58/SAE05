@@ -25,7 +25,11 @@ ENV PHP_CLI_SERVER_WORKERS=4
 FROM base AS dev
 
 COPY --from=composer:2 /usr/bin/composer /usr/local/bin/composer
+COPY docker/dev-entrypoint.sh /usr/local/bin/dev-entrypoint.sh
+RUN sed -i 's/\r$//' /usr/local/bin/dev-entrypoint.sh \
+    && chmod +x /usr/local/bin/dev-entrypoint.sh
 
+ENTRYPOINT ["/usr/local/bin/dev-entrypoint.sh"]
 CMD ["php", "-S", "0.0.0.0:8080", "-t", "public/"]
 
 # ==============================================================================
