@@ -242,13 +242,7 @@ final class CarteLivraisonController extends AbstractController
             $points[] = $depart;
         }
 
-        try {
-            $resultat = $osrmService->calculerItineraire($points);
-        } catch (\Throwable $erreur) {
-            return $this->json([
-                'erreur' => 'Erreur OSRM : ' . $erreur->getMessage(),
-            ], Response::HTTP_BAD_GATEWAY);
-        }
+        $resultat = $osrmService->calculerItineraire($points);
 
         // Calcul cumulé des heures d'arrivée en intégrant le déchargement à chaque dépôt.
         $horaires = [];
@@ -269,6 +263,7 @@ final class CarteLivraisonController extends AbstractController
             'duree_totale_minutes' => $resultat['duree_minutes'] + $dureeDechargementTotale,
             'geojson' => $resultat['geojson'],
             'horaires' => $horaires,
+            'source' => $resultat['source'] ?? 'osrm',
         ]);
     }
 
@@ -320,12 +315,8 @@ final class CarteLivraisonController extends AbstractController
             return $this->json(['ids_depots' => $depotsValides]);
         }
 
-        try {
-            $matrice = $osrmService->calculerMatrice($points);
-            $distances = $matrice['distances'];
-        } catch (\Throwable $erreur) {
-            return $this->json(['erreur' => $erreur->getMessage()], Response::HTTP_BAD_GATEWAY);
-        }
+        $matrice = $osrmService->calculerMatrice($points);
+        $distances = $matrice['distances'];
 
         $routeInitiale = $this->construireOrdreGlouton(count($depotsValides), $distances);
         $routeOptimisee = $this->ameliorerParDeuxOpt($routeInitiale, $distances);
@@ -336,7 +327,10 @@ final class CarteLivraisonController extends AbstractController
             $idsOptimises[] = $depotsValides[$indicePoint - 1];
         }
 
-        return $this->json(['ids_depots' => $idsOptimises]);
+        return $this->json([
+            'ids_depots' => $idsOptimises,
+            'source' => $matrice['source'] ?? 'osrm',
+        ]);
     }
 
     /**

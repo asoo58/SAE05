@@ -59,6 +59,9 @@ export default class extends Controller {
         this.coucheItineraire = null;
         this.indexEnDeplacement = null;
         this.tourneeId = null;
+        this.estModeEstimation = false;
+        this.controleurCalcul = null;
+        this.timerCalcul = null;
 
         this.mettreAJourCapacitePlanif();
 
@@ -94,6 +97,14 @@ export default class extends Controller {
     }
 
     disconnect() {
+        if (this.timerCalcul) {
+            window.clearTimeout(this.timerCalcul);
+            this.timerCalcul = null;
+        }
+        if (this.controleurCalcul) {
+            this.controleurCalcul.abort();
+            this.controleurCalcul = null;
+        }
         if (this.surChangementHash) {
             window.removeEventListener('hashchange', this.surChangementHash);
             this.surChangementHash = null;
@@ -425,7 +436,7 @@ export default class extends Controller {
         this.mettreAJourMarqueurs();
     }
 
-    async deplacerArret(ancienIndex, nouvelIndex) {
+    deplacerArret(ancienIndex, nouvelIndex) {
         const [element] = this.arrets.splice(ancienIndex, 1);
         this.arrets.splice(nouvelIndex, 0, element);
 
@@ -433,15 +444,26 @@ export default class extends Controller {
         this.horaires = {};
         this.visuStatutOrdreTarget.textContent = 'Calcul du trajet puis enregistrement...';
 
-        const itineraireCalcule = await this.recalculerItineraire(false);
-        if (!itineraireCalcule) {
-            this.horaires = {};
+        // Court debounce pour éviter d'empiler plusieurs requêtes lors de déplacements successifs.
+        if (this.timerCalcul) {
+            window.clearTimeout(this.timerCalcul);
         }
+        this.timerCalcul = window.setTimeout(async () => {
+            const itineraireCalcule = await this.recalculerItineraire(false);
+            if (itineraireCalcule === null) {
+                return; // Requête annulée par un déplacement plus récent
+            }
+            if (!itineraireCalcule) {
+                this.horaires = {};
+            }
 
-        const enregistree = await this.enregistrerTournee();
-        this.visuStatutOrdreTarget.textContent = !enregistree
-            ? (this.erreurEnregistrement || 'Ordre non enregistre')
-            : (itineraireCalcule ? 'Ordre et horaires enregistres' : 'Ordre enregistre; tracé indisponible');
+            const enregistree = await this.enregistrerTournee();
+            this.visuStatutOrdreTarget.textContent = !enregistree
+                ? (this.erreurEnregistrement || 'Ordre non enregistré')
+                : (itineraireCalcule
+                    ? (this.estModeEstimation ? 'Ordre enregistré (estimation locale)' : 'Ordre et horaires enregistrés')
+                    : 'Ordre enregistré ; tracé indisponible');
+        }, 180);
     }
 
     centrerSurDepart() {
@@ -483,10 +505,17 @@ export default class extends Controller {
     }
 
     async recalculerItineraire(afficherMessageCreation) {
+        // Annule un éventuel calcul précédent encore en cours pour éviter les inversions de réponses.
+        if (this.controleurCalcul) {
+            this.controleurCalcul.abort();
+        }
+        this.controleurCalcul = new AbortController();
+
         try {
             const reponse = await fetch(this.urlCalculValue, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
+                signal: this.controleurCalcul.signal,
                 body: JSON.stringify({
                     depart: this.departValue,
                     ids_depots: this.arrets.map((a) => a.id),
@@ -496,11 +525,12 @@ export default class extends Controller {
 
             const donnees = await reponse.json();
             if (!reponse.ok) {
-                throw new Error(donnees.erreur || 'Erreur OSRM');
+                throw new Error(donnees.erreur || `Erreur HTTP ${reponse.status}`);
             }
 
             this.horaires = donnees.horaires || {};
-            this.dessinerTrace(donnees.geojson);
+            this.estModeEstimation = donnees.source === 'estimation';
+            this.dessinerTrace(donnees.geojson, this.estModeEstimation);
             this.afficherListeArrets();
 
             const dist = Number(donnees.distance_km || 0).toFixed(1).replace('.', ',');
@@ -508,18 +538,26 @@ export default class extends Controller {
             const heures = Math.floor(totalMin / 60);
             const mins = totalMin % 60;
 
-            this.visuDistanceTarget.textContent = `${dist} km`;
-            this.visuDureeTarget.textContent = heures > 0 ?
-                `${heures} h ${String(mins).padStart(2, '0')} min` :
-                `${mins} min`;
+            this.visuDistanceTarget.textContent = this.estModeEstimation ? `~${dist} km` : `${dist} km`;
+            this.visuDureeTarget.textContent = (this.estModeEstimation ? '~' : '') + (heures > 0
+                ? `${heures} h ${String(mins).padStart(2, '0')} min`
+                : `${mins} min`);
+
+            if (this.estModeEstimation) {
+                this.visuStatutOrdreTarget.textContent = 'Estimation locale (OSRM arrêté)';
+            }
 
             if (afficherMessageCreation && !this.tourneeId) {
                 const nom = this.inputNomTarget.value.trim() || 'Tournée';
-                this.texteBanniereTarget.textContent = `La tournée "${nom}" a été calculée (${this.arrets.length + 1} arrêts, ${dist} km).`;
+                const suffixe = this.estModeEstimation ? ' — estimation locale' : '';
+                this.texteBanniereTarget.textContent = `La tournée "${nom}" a été calculée (${this.arrets.length + 1} arrêts, ${dist} km${suffixe}).`;
             }
             return true;
         } catch (erreur) {
-            console.error(erreur);
+            if (erreur.name === 'AbortError') {
+                return null;
+            }
+            console.error('[carte-livraison] Échec du calcul d’itinéraire :', erreur);
             this.effacerTrace();
             this.visuStatutOrdreTarget.textContent = 'Route routière indisponible';
             return false;
@@ -537,7 +575,7 @@ export default class extends Controller {
         }
     }
 
-    dessinerTrace(geojson) {
+    dessinerTrace(geojson, estEstimation = false) {
         this.effacerTrace();
 
         if (!geojson || !Array.isArray(geojson.coordinates) || geojson.coordinates.length < 2) {
@@ -547,18 +585,20 @@ export default class extends Controller {
         this.carte.invalidateSize();
         const couleurTrace = this.inputCouleurTarget.value || '#86ef7d';
 
-        // Fin contour foncé pour garder le tracé lisible même avec une couleur pastel
+        // Fin contour foncé pour garder le tracé lisible ; pointillés en mode estimation locale.
         const points = geojson.coordinates.map(([lng, lat]) => [lat, lng]);
         this.coucheContour = L.polyline(points, {
             color: '#1b4d20',
             weight: 7,
-            opacity: 0.45,
+            opacity: estEstimation ? 0.3 : 0.45,
+            dashArray: estEstimation ? '10 8' : null,
         }).addTo(this.carte);
 
         this.coucheItineraire = L.polyline(points, {
             color: couleurTrace,
             weight: 5,
             opacity: 0.95,
+            dashArray: estEstimation ? '10 8' : null,
         }).addTo(this.carte);
 
         const limites = this.coucheItineraire.getBounds();
@@ -599,7 +639,10 @@ export default class extends Controller {
             }
             this.arrets = nouvelOrdre;
 
-            this.visuStatutOrdreTarget.textContent = 'Ordre optimisé (2-opt)';
+            this.estModeEstimation = donnees.source === 'estimation';
+            this.visuStatutOrdreTarget.textContent = this.estModeEstimation
+                ? 'Ordre optimisé (estimation locale)'
+                : 'Ordre optimisé (2-opt)';
             this.afficherListeArrets();
             const itineraireCalcule = await this.recalculerItineraire(false);
             if (!itineraireCalcule) {
@@ -608,9 +651,11 @@ export default class extends Controller {
             const enregistree = await this.enregistrerTournee();
             if (!enregistree) {
                 this.visuStatutOrdreTarget.textContent = 'Ordre optimisé, mais non enregistré';
+            } else if (this.estModeEstimation) {
+                this.visuStatutOrdreTarget.textContent = 'Ordre optimisé (estimation locale)';
             }
         } catch (erreur) {
-            console.error(erreur);
+            console.error('[carte-livraison] Échec de l’optimisation :', erreur);
             this.visuStatutOrdreTarget.textContent = 'Erreur optimisation';
         }
     }
