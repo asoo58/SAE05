@@ -7,6 +7,8 @@ use Doctrine\Bundle\DoctrineBundle\Repository\ServiceEntityRepository;
 use Doctrine\Persistence\ManagerRegistry;
 
 /**
+ * Requêtes optimisées sur les véhicules de livraison.
+ *
  * @extends ServiceEntityRepository<Vehicule>
  */
 class VehiculeRepository extends ServiceEntityRepository
@@ -16,28 +18,17 @@ class VehiculeRepository extends ServiceEntityRepository
         parent::__construct($registry, Vehicule::class);
     }
 
-//    /**
-//     * @return Vehicule[] Returns an array of Vehicule objects
-//     */
-//    public function findByExampleField($value): array
-//    {
-//        return $this->createQueryBuilder('v')
-//            ->andWhere('v.exampleField = :val')
-//            ->setParameter('val', $value)
-//            ->orderBy('v.id', 'ASC')
-//            ->setMaxResults(10)
-//            ->getQuery()
-//            ->getResult()
-//        ;
-//    }
-
-//    public function findOneBySomeField($value): ?Vehicule
-//    {
-//        return $this->createQueryBuilder('v')
-//            ->andWhere('v.exampleField = :val')
-//            ->setParameter('val', $value)
-//            ->getQuery()
-//            ->getOneOrNullResult()
-//        ;
-//    }
+    /**
+     * Retourne uniquement les champs utiles à la planification en hydratation tableau légère.
+     *
+     * @return array<int, array<string, mixed>>
+     */
+    public function findAllPourPlanification(): array
+    {
+        return $this->createQueryBuilder('v')
+            ->select('v.id', 'v.nom_modele', 'v.immatriculation', 'v.capacite_panier', 'v.actif')
+            ->orderBy('v.id', 'ASC')
+            ->getQuery()
+            ->getArrayResult();
+    }
 }

@@ -7,6 +7,8 @@ use Doctrine\Bundle\DoctrineBundle\Repository\ServiceEntityRepository;
 use Doctrine\Persistence\ManagerRegistry;
 
 /**
+ * Requêtes optimisées sur les points de dépôt.
+ *
  * @extends ServiceEntityRepository<Depot>
  */
 class DepotRepository extends ServiceEntityRepository
@@ -16,28 +18,34 @@ class DepotRepository extends ServiceEntityRepository
         parent::__construct($registry, Depot::class);
     }
 
-//    /**
-//     * @return Depot[] Returns an array of Depot objects
-//     */
-//    public function findByExampleField($value): array
-//    {
-//        return $this->createQueryBuilder('d')
-//            ->andWhere('d.exampleField = :val')
-//            ->setParameter('val', $value)
-//            ->orderBy('d.id', 'ASC')
-//            ->setMaxResults(10)
-//            ->getQuery()
-//            ->getResult()
-//        ;
-//    }
-
-//    public function findOneBySomeField($value): ?Depot
-//    {
-//        return $this->createQueryBuilder('d')
-//            ->andWhere('d.exampleField = :val')
-//            ->setParameter('val', $value)
-//            ->getQuery()
-//            ->getOneOrNullResult()
-//        ;
-//    }
+    /**
+     * Retourne les dépôts géolocalisés triés par nom en hydratation tableau légère
+     * (évite d'instancier des entités Doctrine complètes et des proxies sur la carte).
+     *
+     * @return array<int, array<string, mixed>>
+     */
+    public function findAllGeolocalisesTries(): array
+    {
+        return $this->createQueryBuilder('d')
+            ->select(
+                'd.id',
+                'd.nom',
+                'd.categorie',
+                'd.texte_reserve',
+                'd.mot_de_passe_depot',
+                'd.latitude',
+                'd.longitude',
+                'd.adresse',
+                'd.code_postal',
+                'd.ville',
+                'd.capacite_max_paniers',
+                'd.referent_nom',
+                'd.referent_tel'
+            )
+            ->where('d.latitude IS NOT NULL')
+            ->andWhere('d.longitude IS NOT NULL')
+            ->orderBy('d.nom', 'ASC')
+            ->getQuery()
+            ->getArrayResult();
+    }
 }

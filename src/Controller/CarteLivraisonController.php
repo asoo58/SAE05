@@ -47,10 +47,8 @@ final class CarteLivraisonController extends AbstractController
     #[Route('/carte', name: 'app_carte_livraison_carte', methods: ['GET'])]
     public function carte(DepotRepository $depotRepository): Response
     {
-        $depots = $depotRepository->findBy([], ['nom' => 'ASC']);
-
         return $this->render('carte_livraison/carte.html.twig', [
-            'depots' => $this->formaterDepots($depots),
+            'depots' => $this->formaterDepots($depotRepository->findAllGeolocalisesTries()),
             'depart' => self::DEPART_PAR_DEFAUT,
         ]);
     }
@@ -166,19 +164,19 @@ final class CarteLivraisonController extends AbstractController
         VehiculeRepository $vehiculeRepository,
         TourneeRepository $tourneeRepository
     ): Response {
-        $depots = $depotRepository->findBy([], ['nom' => 'ASC']);
-        $vehicules = $vehiculeRepository->findAll();
+        $depots = $depotRepository->findAllGeolocalisesTries();
+        $vehicules = $vehiculeRepository->findAllPourPlanification();
         $depotPreselectionne = (int) $request->query->get('depot', 0);
         $abonnementsActifsParDepot = $abonnementRepository->compterActifsParDepot(new \DateTimeImmutable('today'));
 
         $listeVehicules = [];
         foreach ($vehicules as $vehicule) {
             $listeVehicules[] = [
-                'id' => $vehicule->getId(),
-                'nom' => $vehicule->getNomModel(),
-                'immatriculation' => $vehicule->getImmatriculation(),
-                'capacite' => (int) ($vehicule->getCapacitePanier() ?? 40),
-                'actif' => $vehicule->isActif(),
+                'id' => (int) $vehicule['id'],
+                'nom' => $vehicule['nom_modele'],
+                'immatriculation' => $vehicule['immatriculation'],
+                'capacite' => (int) ($vehicule['capacite_panier'] ?? 40),
+                'actif' => (bool) $vehicule['actif'],
             ];
         }
 
@@ -406,39 +404,36 @@ final class CarteLivraisonController extends AbstractController
     }
 
     /**
-     * Formate la liste des dépôts géolocalisés pour les vues carte et planification.
+     * Formate la liste des dépôts géolocalisés (tableaux issus de getArrayResult) pour les vues carte et planification.
      *
-     * @param Depot[]            $depots
-     * @param array<int,int>|null $abonnementsActifsParDepot Fourni uniquement sur la vue planification
+     * @param array<int, array<string, mixed>> $depots
+     * @param array<int, int>|null             $abonnementsActifsParDepot Fourni uniquement sur la vue planification
      */
     private function formaterDepots(array $depots, ?array $abonnementsActifsParDepot = null): array
     {
         $listeDepots = [];
 
         foreach ($depots as $depot) {
-            if ($depot->getLatitude() === null || $depot->getLongitude() === null) {
-                continue;
-            }
-
             [$typeCategorie, $libelleCategorie] = $this->determinerCategorieDepot($depot);
-            $capaciteMax = (int) ($depot->getCapaciteMaxPaniers() ?? 20);
+            $capaciteMax = (int) ($depot['capacite_max_paniers'] ?? 20);
+            $idDepot = (int) $depot['id'];
 
             $entree = [
-                'id' => $depot->getId(),
-                'nom' => $depot->getNom(),
-                'adresse' => $this->formaterAdresseDepot($depot),
-                'ville' => $depot->getVille(),
-                'lat' => (float) $depot->getLatitude(),
-                'lng' => (float) $depot->getLongitude(),
+                'id' => $idDepot,
+                'nom' => $depot['nom'],
+                'adresse' => trim(sprintf('%s, %s %s', $depot['adresse'] ?? '', $depot['code_postal'] ?? '', $depot['ville'] ?? '')),
+                'ville' => $depot['ville'],
+                'lat' => (float) $depot['latitude'],
+                'lng' => (float) $depot['longitude'],
                 'capacite_max' => $capaciteMax,
                 'categorie_type' => $typeCategorie,
                 'categorie_libelle' => $libelleCategorie,
-                'referent_nom' => $depot->getReferentNom() ?? 'Non renseigné',
-                'referent_tel' => $depot->getReferentTel() ?? 'Non renseigné',
+                'referent_nom' => $depot['referent_nom'] ?? 'Non renseigné',
+                'referent_tel' => $depot['referent_tel'] ?? 'Non renseigné',
             ];
 
             if ($abonnementsActifsParDepot !== null) {
-                $abonnementsActifs = $abonnementsActifsParDepot[$depot->getId()] ?? 0;
+                $abonnementsActifs = $abonnementsActifsParDepot[$idDepot] ?? 0;
                 $entree['abonnements_actifs'] = $abonnementsActifs;
                 $entree['places_disponibles'] = max(0, $capaciteMax - $abonnementsActifs);
             }
@@ -453,11 +448,12 @@ final class CarteLivraisonController extends AbstractController
      * Détermine le type technique et le libellé d'affichage d'un dépôt :
      * 1 = Ouvert, 2 = Réservé (ou texte/mot de passe renseigné), 3 = Pro.
      *
+     * @param array<string, mixed> $depot
      * @return array{0: string, 1: string}
      */
-    private function determinerCategorieDepot(Depot $depot): array
+    private function determinerCategorieDepot(array $depot): array
     {
-        $codeCategorie = (int) ($depot->getCategorie() ?? 1);
+        $codeCategorie = (int) ($depot['categorie'] ?? 1);
 
         if ($codeCategorie === 3) {
             return ['pro', 'Pro'];
@@ -465,8 +461,8 @@ final class CarteLivraisonController extends AbstractController
 
         if (
             $codeCategorie === 2
-            || !empty($depot->getTexteReserve())
-            || !empty($depot->getMotDePasseDepot())
+            || !empty($depot['texte_reserve'])
+            || !empty($depot['mot_de_passe_depot'])
         ) {
             return ['reserve', 'Réservé'];
         }
