@@ -7,23 +7,15 @@
     <link rel="icon" href="{{ asset('images/Jardins_Thaon - Simple.svg') }}">
 
     <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
-    <link rel="preconnect" href="https://unpkg.com" crossorigin>
-    <link rel="preconnect" href="https://a.tile.openstreetmap.org" crossorigin>
     {% block bootstrap_stylesheet %}
         <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet" crossorigin="anonymous">
     {% endblock %}
 
     <link rel="stylesheet" href="{{ asset('css/app.css') }}">
-    
-     {#Bibliothèque Leaflet (carte)#}
-    <!-- CSS Leaflet -->
-    {% block leaflet_stylesheet %}
-        <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin=""/>
-    {% endblock %}
-    <!-- JS Leaflet -->
-    {% block leaflet_javascript %}
-        <script defer src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
-    {% endblock %}
+
+    {# Leaflet chargé uniquement dans les vues qui affichent une carte (carte_livraison/) #}
+    {% block leaflet_stylesheet %}{% endblock %}
+    {% block leaflet_javascript %}{% endblock %}
 
     {% block stylesheets %}{% endblock %}
 </head>
@@ -36,7 +28,7 @@
     <div class="bas">
         <div class="logo">
             <a href="{{ path('app_home') }}">
-                <img src="{{ asset('images/logo.jpeg') }}" width="70" alt="Logo Les Jardins de Cocagne">
+                <img src="{{ asset('images/logo.jpeg') }}" width="70" height="70" alt="Logo Les Jardins de Cocagne" decoding="async">
             </a>
             <div class="logo-text">
                 <h1>Les Jardins de Cocagne</h1>
@@ -83,7 +75,7 @@
     <div class="footer-contenu">
         <div class="footer-colonne">
             <div class="footer-marque">
-                <img src="{{ asset('images/logo.jpeg') }}" alt="Logo Les Jardins de Cocagne" class="footer-logo" loading="lazy" decoding="async">
+                <img src="{{ asset('images/logo.jpeg') }}" width="48" height="48" alt="Logo Les Jardins de Cocagne" class="footer-logo" loading="lazy" decoding="async">
                 <div>
                     <strong>Les Jardins de Cocagne</strong>
                     <span>Réseau cocagne</span>
@@ -118,13 +110,13 @@
             </ul>
             <div class="footer-reseaux">
                 <a href="https://www.facebook.com/" target="_blank" rel="noopener noreferrer" aria-label="Facebook">
-                    <img src="{{ asset('images/facebook.svg') }}" alt="Facebook" loading="lazy" decoding="async">
+                    <img src="{{ asset('images/facebook.svg') }}" width="20" height="20" alt="Facebook" loading="lazy" decoding="async">
                 </a>
                 <a href="https://www.instagram.com/" target="_blank" rel="noopener noreferrer" aria-label="Instagram">
-                    <img src="{{ asset('images/insta.svg') }}" alt="Instagram" loading="lazy" decoding="async">
+                    <img src="{{ asset('images/insta.svg') }}" width="20" height="20" alt="Instagram" loading="lazy" decoding="async">
                 </a>
                 <a href="https://www.linkedin.com/" target="_blank" rel="noopener noreferrer" aria-label="LinkedIn">
-                    <img src="{{ asset('images/linkedin.svg') }}" alt="LinkedIn" loading="lazy" decoding="async">
+                    <img src="{{ asset('images/linkedin.svg') }}" width="20" height="20" alt="LinkedIn" loading="lazy" decoding="async">
                 </a>
             </div>
         </div>
