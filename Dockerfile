@@ -24,6 +24,20 @@ ENV PHP_CLI_SERVER_WORKERS=4
 # ==============================================================================
 FROM base AS dev
 
+# OPcache en mode CLI + realpath_cache pour accélérer php -S avec le volume monté
+# (validate_timestamps=1 conserve la prise en compte des modifications en dev)
+RUN { \
+        echo "opcache.enable=1"; \
+        echo "opcache.enable_cli=1"; \
+        echo "opcache.memory_consumption=128"; \
+        echo "opcache.interned_strings_buffer=16"; \
+        echo "opcache.max_accelerated_files=20000"; \
+        echo "opcache.validate_timestamps=1"; \
+        echo "opcache.revalidate_freq=2"; \
+        echo "realpath_cache_size=4096K"; \
+        echo "realpath_cache_ttl=600"; \
+    } > /usr/local/etc/php/conf.d/opcache-dev.ini
+
 COPY --from=composer:2 /usr/bin/composer /usr/local/bin/composer
 COPY docker/dev-entrypoint.sh /usr/local/bin/dev-entrypoint.sh
 RUN sed -i 's/\r$//' /usr/local/bin/dev-entrypoint.sh \
@@ -49,6 +63,8 @@ RUN { \
         echo "opcache.interned_strings_buffer=16"; \
         echo "opcache.max_accelerated_files=20000"; \
         echo "opcache.validate_timestamps=0"; \
+        echo "realpath_cache_size=4096K"; \
+        echo "realpath_cache_ttl=600"; \
     } > /usr/local/etc/php/conf.d/opcache-prod.ini
 
 COPY --from=composer:2 /usr/bin/composer /usr/local/bin/composer
@@ -70,8 +86,8 @@ COPY . .
 RUN cp .env.example .env \
     && mkdir -p config/jwt var/cache var/log
 
-# 4. Autoloader optimisé, assets compilés et cache Symfony préchauffé en prod
-RUN composer dump-autoload --no-dev --optimize \
+# 4. Autoloader optimisé (classmap-authoritative), assets compilés et cache Symfony préchauffé en prod
+RUN composer dump-autoload --no-dev --classmap-authoritative \
     && php bin/console importmap:install --no-interaction \
     && php bin/console assets:install public --no-interaction \
     && php bin/console asset-map:compile --env=prod \

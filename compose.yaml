@@ -18,7 +18,7 @@ services:
       - '${APP_PORT:-8090}:8080'
     volumes:
       - ./:/app
-      - /app/var/cache
+      - app_var:/app/var
     environment:
       DATABASE_URL: "postgresql://${POSTGRES_USER:-app_user}:${POSTGRES_PASSWORD:-change_this_password}@database:5432/${POSTGRES_DB:-app_db}?serverVersion=16&charset=utf8"
       OSRM_URL: '${OSRM_URL:-http://osrm:5000}'
@@ -64,5 +64,6 @@ services:
       - default
 
 volumes:
+  app_var:
   database_data:
   pgadmin_data:
